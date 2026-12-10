@@ -32,3 +32,9 @@ This app checks the signed-in Firebase user's UID against the existing authorize
 
 NOTE
 The ZIP is prepared from the latest customer-service project package and statically checked. It has not been deployed to Vercel or live-tested against Firebase from this environment.
+
+DASHBOARD CARD NAVIGATION UPDATE
+- Active Orders card opens the Orders tab and lists new/active product orders. Completed, cancelled and rejected orders are excluded from the active list.
+- Repair Requests card opens the Repairing Requests tab and lists active repair requests. Completed and cancelled requests are excluded.
+- Completed Jobs card opens History, showing completed product orders and repair jobs.
+- The service-worker cache version is updated so the browser can load this newer build after deployment.
