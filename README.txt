@@ -38,3 +38,12 @@ DASHBOARD CARD NAVIGATION UPDATE
 - Repair Requests card opens the Repairing Requests tab and lists active repair requests. Completed and cancelled requests are excluded.
 - Completed Jobs card opens History, showing completed product orders and repair jobs.
 - The service-worker cache version is updated so the browser can load this newer build after deployment.
+
+
+PWA INSTALLABILITY UPDATE (2026-12-10)
+- Updated separate Buzdar Admin app icon in 192x192 and 512x512 PNG sizes.
+- Updated manifest to use relative paths so it works when deployed at the repository root or a project subpath.
+- Updated service worker cache version and resilient precaching; old Buzdar Admin caches are removed on activation.
+- Added a standard PNG favicon reference and explicit service-worker scope.
+- Keep this Admin app in its own GitHub repository and Vercel project.
+- After deploying, open the site in Chrome, clear old site data if a previous failed install is cached, then use Install app / Add to Home screen.
