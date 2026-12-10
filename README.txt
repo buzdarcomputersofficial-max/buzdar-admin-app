@@ -1,32 +1,24 @@
-BUZDAR ADMIN CONTROL — PWA INSTALLATION FIX PACKAGE
+BUZDAR ADMIN — PWA INSTALL FIX PACKAGE
 
-This package keeps the existing standalone Admin app and its clickable dashboard cards, while strengthening the install metadata and service worker files for Android Chrome.
+IMPORTANT: This package must be deployed at the ROOT of the existing buzdar-admin-app Vercel project.
 
-PRESERVED
-- Existing Firebase project configuration: buzdar-customer-service
-- Existing authorized Admin UID in index.html
-- Existing dashboard, customer/order/repair/payment/PUBG functionality and clickable dashboard cards
-- Existing separate Admin app identity and dark navy / blue theme
+Upload/replace these root entries in the existing GitHub repository:
+- index.html
+- manifest.webmanifest
+- sw.js
+- vercel.json
+- favicon.png
+- icons/ (folder)
 
-PWA CHANGES
-- Explicit manifest identity, relative start URL and scope
-- Separate 192x192 and 512x512 regular and maskable icon declarations
-- Apple touch icon and 32x32 favicon
-- Updated service worker with app-shell precache, navigation fallback and old Buzdar Admin cache cleanup
-- Cache version bumped to force the new service worker build after deployment
+Do not upload the ZIP itself and do not put these files inside an extra folder.
+Keep existing Firebase project configuration and authorized admin UID in index.html unchanged.
 
-DEPLOY ONCE (IMPORTANT)
-1. Extract this ZIP.
-2. Open the extracted folder named Buzdar-Admin-PWA-Final.
-3. Select ALL files and folders INSIDE it: index.html, manifest.webmanifest, sw.js, README.txt and icons folder.
-4. Upload those files to the ROOT of the existing GitHub repository: buzdar-admin-app. Do not upload the ZIP itself and do not create an extra nested folder.
-5. Replace the existing files when GitHub asks. Keep the repository name and existing Vercel project connection unchanged.
-6. Commit the update using the commit message supplied in ChatGPT.
-7. Wait for the existing Vercel project deployment to finish successfully.
-8. Then open https://buzdar-admin-app.vercel.app/ in Chrome, not an in-app browser. If the old site was already open, close it and reopen the site after deployment. Chrome may take a short time to refresh the service worker and installability status.
+After commit, wait for the Vercel deployment to show Ready. Then verify these URLs return successfully:
+- https://buzdar-admin-app.vercel.app/manifest.webmanifest (JSON manifest)
+- https://buzdar-admin-app.vercel.app/sw.js (JavaScript)
+- https://buzdar-admin-app.vercel.app/icons/admin-icon-192.png (PNG)
+- https://buzdar-admin-app.vercel.app/icons/admin-icon-512.png (PNG)
 
-INSTALL
-Chrome menu (three dots) > Install app. If Chrome shows Add to Home screen instead, choose that option.
+Only after these endpoints work should Chrome installation be tested. Existing installed/cached versions may need site data/service worker refresh.
 
-IMPORTANT LIMITATION
-This ZIP is statically validated, but it cannot activate itself on the live website. The GitHub files must be deployed by the existing Vercel project first. Live installability cannot be confirmed until that deployment is complete and Chrome checks the deployed site.
+This package has been statically validated locally; it has not been deployed or live-tested from this environment.

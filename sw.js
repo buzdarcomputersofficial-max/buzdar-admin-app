@@ -1,50 +1,47 @@
 /* Buzdar Admin PWA service worker */
 const CACHE_NAME = 'buzdar-admin-pwa-v3-20261210';
-const APP_SHELL = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './icons/admin-icon-192.png',
-  './icons/admin-icon-512.png',
-  './icons/apple-touch-icon.png',
-  './icons/favicon-32.png'
+const CORE_ASSETS = [
+  '/',
+  '/index.html',
+  '/manifest.webmanifest',
+  '/favicon.png',
+  '/icons/admin-icon-192.png',
+  '/icons/admin-icon-512.png'
 ];
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(APP_SHELL);
+    await cache.addAll(CORE_ASSETS);
     await self.skipWaiting();
   })());
 });
-self.addEventListener('activate', event => {
+self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith('buzdar-admin-') && key !== CACHE_NAME).map(key => caches.delete(key)));
+    await Promise.all(keys.filter((key) => key.startsWith('buzdar-admin-') && key !== CACHE_NAME).map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
 });
-self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET') return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-  if (request.mode === 'navigate') {
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (req.mode === 'navigate') {
     event.respondWith((async () => {
       try {
-        const fresh = await fetch(request);
+        const fresh = await fetch(req);
         const cache = await caches.open(CACHE_NAME);
-        cache.put('./index.html', fresh.clone());
+        cache.put('/', fresh.clone());
         return fresh;
       } catch (_) {
-        return (await caches.match('./index.html')) || (await caches.match('./'));
+        return (await caches.match('/')) || (await caches.match('/index.html'));
       }
     })());
     return;
   }
   event.respondWith((async () => {
-    const cached = await caches.match(request);
+    const cached = await caches.match(req);
     if (cached) return cached;
-    try { return await fetch(request); }
+    try { return await fetch(req); }
     catch (_) { return Response.error(); }
   })());
 });
