@@ -22,3 +22,5 @@ After commit, wait for the Vercel deployment to show Ready. Then verify these UR
 Only after these endpoints work should Chrome installation be tested. Existing installed/cached versions may need site data/service worker refresh.
 
 This package has been statically validated locally; it has not been deployed or live-tested from this environment.
+
+PUBG UC PRICES: Open Admin Dashboard > UC Prices. Set PKR prices and availability for 30, 60, 325, 660, 1,800, 3,850 and 8,100 UC. The customer app reads these documents from Firestore pubgPackages. Keep the same Firebase project and authorized Admin UID.
