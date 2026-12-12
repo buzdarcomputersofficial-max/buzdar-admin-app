@@ -1,5 +1,5 @@
 /* Buzdar Admin PWA service worker */
-const CACHE_NAME = 'buzdar-admin-pwa-v3-20261210';
+const CACHE_NAME = 'buzdar-admin-pwa-v4-20261212-admin-features';
 const CORE_ASSETS = [
   '/',
   '/index.html',
