@@ -42,6 +42,13 @@ body{padding-bottom:112px!important}#admin{padding-bottom:12px}#admin .admin-top
 @media(min-width:761px){body{padding-bottom:118px!important}#adminTabs.admin-tabs{left:calc(50% + 132px);width:min(720px,calc(100% - 320px))}.admin-more-menu{left:calc(50% + 132px)}}
 
 #adminTabs button{touch-action:manipulation;pointer-events:auto;cursor:pointer;min-height:54px}#adminTabs{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+
+/* All admin sections stay visible in one horizontally swipeable row; no More menu. */
+#adminTabs.admin-tabs{display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start;align-items:stretch;gap:7px;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;scrollbar-width:thin;touch-action:pan-x;overscroll-behavior-x:contain;width:calc(100% - 24px);height:78px;padding:8px 10px;}
+#adminTabs.admin-tabs button{flex:0 0 92px!important;width:92px!important;min-width:92px!important;height:60px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 4px;white-space:normal;font-size:10px;line-height:1.15;}
+#adminTabs.admin-tabs button span:last-child{display:block;max-width:100%;overflow-wrap:anywhere;text-align:center;}
+.admin-more-menu{display:none!important}
+@media(max-width:760px){#adminTabs.admin-tabs{width:calc(100% - 20px);height:72px;padding:6px 8px;bottom:8px}#adminTabs.admin-tabs button{flex-basis:88px!important;width:88px!important;min-width:88px!important;height:58px!important}}
 </style></head><body>
 <section id="authGate" class="box"><h2>Buzdar Admin Portal</h2><p class="note">Authorized shop administrator only.</p><label>Admin email</label><input id="gateAdminEmail" type="email" value="buzdarcomputersofficial@gmail.com"><label>Admin password</label><input id="gateAdminPassword" type="password" placeholder="Admin password"><button type="button" onclick="gateAdminLogin()">Admin Login</button><p id="customerAuthMsg" class="note" aria-live="polite"></p></section>
 <div id="appShell" class="hide">
@@ -66,10 +73,17 @@ body{padding-bottom:112px!important}#admin{padding-bottom:12px}#admin .admin-top
 <button data-tab="products" onclick="adminTab('products')"><span class="tab-icon">▦</span><span>Products</span></button>
 <button data-tab="orders" onclick="adminTab('orders')"><span class="tab-icon">▤</span><span>Orders</span></button>
 <button data-tab="repairs" onclick="adminTab('repairs')"><span class="tab-icon">🔧</span><span>Repairs</span></button>
-<button data-tab="more" onclick="toggleAdminMore()"><span class="tab-icon">☷</span><span>More</span></button>
-</div>
-<div id="adminMoreMenu" class="admin-more-menu hide" aria-label="More admin sections">
-<button onclick="adminTab('addproduct');toggleAdminMore(false)">＋ Add Product</button><button onclick="adminTab('history');toggleAdminMore(false)">◷ History</button><button onclick="adminTab('customers');toggleAdminMore(false)">♙ Customers</button><button onclick="adminTab('complaints');toggleAdminMore(false)">✉ Complaints</button><button onclick="adminTab('payments');toggleAdminMore(false)">✓ Payments</button><button onclick="adminTab('pubg');toggleAdminMore(false)">🎮 PUBG Requests</button><button onclick="adminTab('ucprices');toggleAdminMore(false)">🎮 UC Prices</button><button onclick="adminTab('inventory');toggleAdminMore(false)">▥ Inventory</button><button onclick="adminTab('reports');toggleAdminMore(false)">▤ Reports</button><button onclick="adminTab('notifications');toggleAdminMore(false)">♢ Notifications</button><button onclick="adminTab('settings');toggleAdminMore(false)">⚙ Settings</button>
+<button data-tab="addproduct" onclick="adminTab('addproduct')"><span class="tab-icon">＋</span><span>Add Product</span></button>
+<button data-tab="history" onclick="adminTab('history')"><span class="tab-icon">◷</span><span>History</span></button>
+<button data-tab="customers" onclick="adminTab('customers')"><span class="tab-icon">♙</span><span>Customers</span></button>
+<button data-tab="complaints" onclick="adminTab('complaints')"><span class="tab-icon">✉</span><span>Complaints</span></button>
+<button data-tab="payments" onclick="adminTab('payments')"><span class="tab-icon">✓</span><span>Payments</span></button>
+<button data-tab="pubg" onclick="adminTab('pubg')"><span class="tab-icon">🎮</span><span>PUBG</span></button>
+<button data-tab="ucprices" onclick="adminTab('ucprices')"><span class="tab-icon">💎</span><span>UC Prices</span></button>
+<button data-tab="inventory" onclick="adminTab('inventory')"><span class="tab-icon">▥</span><span>Inventory</span></button>
+<button data-tab="reports" onclick="adminTab('reports')"><span class="tab-icon">▤</span><span>Reports</span></button>
+<button data-tab="notifications" onclick="adminTab('notifications')"><span class="tab-icon">♢</span><span>Alerts</span></button>
+<button data-tab="settings" onclick="adminTab('settings')"><span class="tab-icon">⚙</span><span>Settings</span></button>
 </div>
 <div id="pane-dashboard" class="admin-pane"><h3>Dashboard Overview</h3><div id="dashStats" class="admin-stats">Loading overview…</div><p id="diag" class="note"></p></div>
 <div id="pane-products" class="admin-pane hide"><h3>Products Management</h3><div id="adminInventory"></div><button onclick="loadInventory('adminInventory',true)">Refresh Products</button></div>
