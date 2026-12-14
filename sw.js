@@ -1,47 +1,6 @@
-/* Buzdar Admin PWA service worker */
-const CACHE_NAME = 'buzdar-admin-pwa-v4-20261212-admin-features';
-const CORE_ASSETS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/favicon.png',
-  '/icons/admin-icon-192.png',
-  '/icons/admin-icon-512.png'
-];
-self.addEventListener('install', (event) => {
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(CORE_ASSETS);
-    await self.skipWaiting();
-  })());
-});
-self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter((key) => key.startsWith('buzdar-admin-') && key !== CACHE_NAME).map((key) => caches.delete(key)));
-    await self.clients.claim();
-  })());
-});
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  if (req.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(CACHE_NAME);
-        cache.put('/', fresh.clone());
-        return fresh;
-      } catch (_) {
-        return (await caches.match('/')) || (await caches.match('/index.html'));
-      }
-    })());
-    return;
-  }
-  event.respondWith((async () => {
-    const cached = await caches.match(req);
-    if (cached) return cached;
-    try { return await fetch(req); }
-    catch (_) { return Response.error(); }
-  })());
-});
+/* Buzdar Admin PWA service worker — cache-busted for professional navigation update */
+const CACHE_NAME='buzdar-admin-pwa-v5-20261214-bottomnav';
+const CORE=['/','/index.html','/manifest.webmanifest','/favicon.png','/icons/admin-icon-192.png','/icons/admin-icon-512.png'];
+self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE_NAME);for(const p of CORE){try{await c.add(p)}catch(_){}}await self.skipWaiting()})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{const k=await caches.keys();await Promise.all(k.filter(x=>x.startsWith('buzdar-admin-')&&x!==CACHE_NAME).map(x=>caches.delete(x)));await self.clients.claim()})()));
+self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==self.location.origin)return;if(r.mode==='navigate'){e.respondWith(fetch(r).catch(()=>caches.match('/index.html')));return;}e.respondWith(fetch(r).then(x=>{if(x.ok){const y=x.clone();caches.open(CACHE_NAME).then(c=>c.put(r,y));}return x;}).catch(()=>caches.match(r)));});
