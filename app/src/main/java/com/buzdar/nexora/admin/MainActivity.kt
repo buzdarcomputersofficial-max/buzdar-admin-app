@@ -97,7 +97,8 @@ private fun NexoraAdminApp() {
                         item { OutlinedTextField(productName,{productName=it},label={Text("Product name")},modifier=Modifier.fillMaxWidth()) }
                         item { OutlinedTextField(category,{category=it},label={Text("Category")},modifier=Modifier.fillMaxWidth()) }
                         item { OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=2) }
-                        item { OutlinedTextField(purchasePrice,{purchasePrice=it},label={Text("Purchase price PKR (private)")},modifier=Modifier.fillMaxWidth()) }\n                        item { OutlinedTextField(salePrice,{salePrice=it},label={Text("Sale price PKR")},modifier=Modifier.fillMaxWidth()) }
+                        item { OutlinedTextField(purchasePrice,{purchasePrice=it},label={Text("Purchase price PKR (private)")},modifier=Modifier.fillMaxWidth()) }
+                        item { OutlinedTextField(salePrice,{salePrice=it},label={Text("Sale price PKR")},modifier=Modifier.fillMaxWidth()) }
                         item { OutlinedTextField(quantity,{quantity=it},label={Text("Available quantity")},modifier=Modifier.fillMaxWidth()) }
                         item { OutlinedButton(onClick={picker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text(if(photo==null)"Choose Product Photo" else "Photo Selected")} }
                         item { Button(onClick={scope.launch { try {
