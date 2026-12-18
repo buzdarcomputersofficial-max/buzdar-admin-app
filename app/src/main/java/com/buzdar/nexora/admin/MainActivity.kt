@@ -6,6 +6,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -60,6 +65,11 @@ private fun NexoraAdminApp() {
     var tab by remember { mutableStateOf("Dashboard") }
     var message by remember { mutableStateOf("") }
     var dashboardSummary by remember { mutableStateOf("Loading dashboard totals…") }
+    var orderCount by remember { mutableIntStateOf(0) }
+    var repairCount by remember { mutableIntStateOf(0) }
+    var productCount by remember { mutableIntStateOf(0) }
+    var customerCount by remember { mutableIntStateOf(0) }
+    var recentOrders by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var rows by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var productName by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Computer Accessories") }
@@ -86,6 +96,9 @@ private fun NexoraAdminApp() {
                 val pubg = db.collection("pubgRequests").get().await()
                 val activeOrders = orders.documents.count { it.getString("status")?.equals("Completed", true) != true }
                 val activeRepairs = repairs.documents.count { it.getString("status")?.equals("Completed", true) != true }
+                orderCount=activeOrders; repairCount=activeRepairs; productCount=products.size()
+                customerCount=orders.documents.mapNotNull { it.getString("customerUid") }.distinct().size
+                recentOrders=orders.documents.take(3).map { it.id to it.data.orEmpty() }
                 dashboardSummary = "Active Orders: $activeOrders   •   Repairs: $activeRepairs   •   Products: ${products.size()}   •   PUBG Requests: ${pubg.size()}"
             } catch (e: Exception) { dashboardSummary = "Dashboard totals unavailable: ${e.localizedMessage}" }
         }
@@ -100,15 +113,31 @@ private fun NexoraAdminApp() {
                     item { Button(onClick={scope.launch { try { val result=auth.signInWithEmailAndPassword(email.trim(),password).await();user=result.user;allowed=result.user?.uid==ADMIN_UID;if(!allowed){auth.signOut();message="Access denied: this account is not the authorized admin."}else message="Admin access granted." }catch(e:Exception){message="LOGIN FAILED: ${e.localizedMessage}"} }},modifier=Modifier.fillMaxWidth()){Text("Sign In")} }
                     item { Text("Only the authorized Buzdar Admin account can access this app.") }
                 } else {
-                    item { Text("Admin Dashboard",style=MaterialTheme.typography.headlineSmall) }
+                    item {
+                        Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)) {
+                            Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF061B36),Color(0xFF007F9E)))).padding(18.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                                Column(verticalArrangement=Arrangement.spacedBy(5.dp)) { Text("BUZDAR ADMIN",color=Color(0xFF45E8FF),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineSmall); Text("Business Control Panel",color=Color.White); Text("Smart operations. Trusted service.",color=Color(0xFFB8F5FF)) }
+                                Icon(Icons.Default.AdminPanelSettings,null,tint=Color(0xFF4CEBFF),modifier=Modifier.size(52.dp))
+                            }
+                        }
+                    }
+                    item { Text("Dashboard Overview",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold) }
+                    item { Text("Manage your business efficiently",color=MaterialTheme.colorScheme.onSurfaceVariant) }
                     item { Text("Signed in: ${user?.email ?: "Admin"}") }
                     item { Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("Dashboard","Products","Orders","Repairs","PUBG","UC Rates","History").forEach { t -> FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("orders")};else->message=""}},label={Text(t)}) } } }
                     if(tab=="Dashboard") {
-                        item { Text(dashboardSummary, style=MaterialTheme.typography.titleMedium) }
-                        item { Button(onClick={load("orders")},modifier=Modifier.fillMaxWidth()){Text("Load Orders")} }
-                        item { Button(onClick={load("repairRequests")},modifier=Modifier.fillMaxWidth()){Text("Load Repair Requests")} }
-                        item { Button(onClick={load("inventory")},modifier=Modifier.fillMaxWidth()){Text("Manage Products")} }
-                        item { Text("Existing Firebase data is connected to the BUZDAR NEXORA project.") }
+                        item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                            Card(Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0756A8)),onClick={tab="Orders";load("orders")}) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.ShoppingCart,null,tint=Color.White);Text("Total Orders",color=Color.White);Text(orderCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) } }
+                            Card(Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF07834C)),onClick={tab="Repairs";load("repairRequests")}) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.Build,null,tint=Color.White);Text("Repair Requests",color=Color.White);Text(repairCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) } }
+                        } }
+                        item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                            Card(Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFB86A08)),onClick={tab="Products";load("inventory")}) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.Inventory2,null,tint=Color.White);Text("Products",color=Color.White);Text(productCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) } }
+                            Card(Modifier.weight(1f).height(112.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF5735A5))) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.People,null,tint=Color.White);Text("Customers",color=Color.White);Text(customerCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) } }
+                        } }
+                        item { Text("Recent Orders",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold) }
+                        items(recentOrders) { (id,data) -> Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102E42))) { Row(Modifier.padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("#${id.take(8)}",color=Color(0xFF8CEFFF),fontWeight=FontWeight.Bold);Text(data["customerName"]?.toString() ?: data["name"]?.toString() ?: "Customer",color=Color.White);Text("PKR ${data["total"] ?: "—"}",color=Color(0xFFB9D7E4)) }; Text(data["status"]?.toString() ?: "New",color=Color(0xFF6FFFD2),fontWeight=FontWeight.Bold) } } }
+                        item { Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D3945))) { Row(Modifier.padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.VerifiedUser,null,tint=Color(0xFF43E69A));Column(Modifier.padding(start=10.dp)) { Text("System Status",color=Color.White,fontWeight=FontWeight.Bold);Text("Connected to BUZDAR NEXORA Firebase",color=Color(0xFF9CEBDB)) } } } }
+                        item { Text("Existing Firebase data is connected to the BUZDAR NEXORA project.",color=MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     if(tab=="Products") {
                         item { Text("Add Product",style=MaterialTheme.typography.titleLarge) }
