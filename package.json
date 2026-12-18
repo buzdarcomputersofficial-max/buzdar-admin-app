@@ -1,6 +1,6 @@
 {
   "name": "buzdar-nexora-admin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "BUZDAR NEXORA Admin Android wrapper",
   "scripts": {
