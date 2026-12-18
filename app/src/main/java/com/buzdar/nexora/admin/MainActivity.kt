@@ -28,7 +28,7 @@ private fun initFirebase(activity: ComponentActivity) {
     if (FirebaseApp.getApps(activity).isEmpty()) {
         val options = FirebaseOptions.Builder()
             .setApiKey("AIzaSyDq_YkWpKOtqiazUSqdOXVSgKXLiCszacA")
-            .setApplicationId("1:395641776954:android:50872160939e777fcb7e03")
+            .setApplicationId("1:395641776954:web:50872160939e777fcb7e03")
             .setProjectId("buzdar-customer-service")
             .setStorageBucket("buzdar-customer-service.firebasestorage.app")
             .build()
