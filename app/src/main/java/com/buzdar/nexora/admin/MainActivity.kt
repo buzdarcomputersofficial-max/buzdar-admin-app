@@ -61,6 +61,7 @@ private fun NexoraAdminApp() {
     var productName by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Computer Accessories") }
     var salePrice by remember { mutableStateOf("") }
+    var purchasePrice by remember { mutableStateOf("") }
     var quantity by remember { mutableStateOf("0") }
     var description by remember { mutableStateOf("") }
     var photo by remember { mutableStateOf<Uri?>(null) }
@@ -68,7 +69,7 @@ private fun NexoraAdminApp() {
 
     fun load(collection: String) {
         db.collection(collection).get().addOnSuccessListener { snap ->
-            rows = snap.documents.map { it.id to it.data.orEmpty() }
+            rows = snap.documents.map { it.id to it.data.orEmpty() }.filter { tab!="History" || it.second["status"]?.toString()?.equals("Completed",true)==true }
             message = if(rows.isEmpty()) "No records found." else ""
         }.addOnFailureListener { message = "FIRESTORE ERROR: ${it.localizedMessage}" }
     }
@@ -84,7 +85,7 @@ private fun NexoraAdminApp() {
                 } else {
                     item { Text("Admin Dashboard",style=MaterialTheme.typography.headlineSmall) }
                     item { Text("Signed in: ${user?.email ?: "Admin"}") }
-                    item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("Dashboard","Products","Orders","Repairs","PUBG","History").forEach { t -> FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"History"->{load("orders")};else->message=""}},label={Text(t)}) } } }
+                    item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("Dashboard","Products","Orders","Repairs","PUBG","UC Rates","History").forEach { t -> FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("orders")};else->message=""}},label={Text(t)}) } } }
                     if(tab=="Dashboard") {
                         item { Button(onClick={load("orders")},modifier=Modifier.fillMaxWidth()){Text("Load Orders")} }
                         item { Button(onClick={load("repairRequests")},modifier=Modifier.fillMaxWidth()){Text("Load Repair Requests")} }
@@ -96,7 +97,7 @@ private fun NexoraAdminApp() {
                         item { OutlinedTextField(productName,{productName=it},label={Text("Product name")},modifier=Modifier.fillMaxWidth()) }
                         item { OutlinedTextField(category,{category=it},label={Text("Category")},modifier=Modifier.fillMaxWidth()) }
                         item { OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=2) }
-                        item { OutlinedTextField(salePrice,{salePrice=it},label={Text("Sale price PKR")},modifier=Modifier.fillMaxWidth()) }
+                        item { OutlinedTextField(purchasePrice,{purchasePrice=it},label={Text("Purchase price PKR (private)")},modifier=Modifier.fillMaxWidth()) }\n                        item { OutlinedTextField(salePrice,{salePrice=it},label={Text("Sale price PKR")},modifier=Modifier.fillMaxWidth()) }
                         item { OutlinedTextField(quantity,{quantity=it},label={Text("Available quantity")},modifier=Modifier.fillMaxWidth()) }
                         item { OutlinedButton(onClick={picker.launch("image/*")},modifier=Modifier.fillMaxWidth()){Text(if(photo==null)"Choose Product Photo" else "Photo Selected")} }
                         item { Button(onClick={scope.launch { try {
@@ -104,9 +105,26 @@ private fun NexoraAdminApp() {
                             if(productName.isBlank()||salePrice.toDoubleOrNull()==null) throw Exception("Enter product name and valid sale price.")
                             var imageUrl=""
                             photo?.let { uri -> val ref=storage.reference.child("product-images/${System.currentTimeMillis()}_${productName.replace(Regex("[^A-Za-z0-9]"),"_")}.jpg");ref.putFile(uri).await();imageUrl=ref.downloadUrl.await().toString() }
-                            db.collection("inventory").add(mapOf("name" to productName.trim(),"category" to category.trim(),"description" to description.trim(),"salePrice" to salePrice.toDouble(),"quantity" to (quantity.toIntOrNull()?:0),"imageUrl" to imageUrl,"isPublic" to true,"createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())).await()
-                            message="Product saved.";productName="";description="";salePrice="";quantity="0";photo=null;load("inventory")
+                            val productRef=db.collection("inventory").document()
+                            db.runTransaction { tx ->
+                                tx.set(productRef,mapOf("name" to productName.trim(),"category" to category.trim(),"description" to description.trim(),"salePrice" to salePrice.toDouble(),"quantity" to (quantity.toIntOrNull()?:0),"imageUrl" to imageUrl,"isPublic" to true,"createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
+                                tx.set(db.collection("inventoryPrivate").document(productRef.id),mapOf("purchasePrice" to (purchasePrice.toDoubleOrNull()?:0.0),"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
+                            }.await()
+                            message="Product saved.";productName="";description="";salePrice="";purchasePrice="";quantity="0";photo=null;load("inventory")
                         }catch(e:Exception){message="SAVE FAILED: ${e.localizedMessage}"} }},modifier=Modifier.fillMaxWidth()){Text("Save Product")} }
+                    }
+                    if(tab=="UC Rates") {
+                        item { Text("Manage PUBG UC Prices",style=MaterialTheme.typography.titleLarge) }
+                        items(rows) { (id,data) ->
+                            var price by remember(id) { mutableStateOf(data["price"]?.toString() ?: "") }
+                            var active by remember(id) { mutableStateOf(data["active"]==true) }
+                            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Text("${data["ucAmount"] ?: id} UC",style=MaterialTheme.typography.titleMedium)
+                                OutlinedTextField(price,{price=it},label={Text("Price PKR")},modifier=Modifier.fillMaxWidth())
+                                Row { Checkbox(checked=active,onCheckedChange={active=it}); Text("Available to customers") }
+                                Button(onClick={scope.launch { try { if(user?.uid!=ADMIN_UID) throw Exception("Unauthorized"); val amount=(data["ucAmount"] as? Number)?.toInt() ?: id.toInt(); val value=price.toIntOrNull() ?: 0; if(active && value<=0) throw Exception("Enter a valid price."); db.collection("pubgPackages").document(id).set(mapOf("ucAmount" to amount,"price" to value,"active" to active,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"updatedBy" to ADMIN_UID),com.google.firebase.firestore.SetOptions.merge()).await(); message="UC price saved." }catch(e:Exception){message="UC PRICE ERROR: ${e.localizedMessage}"} }}) { Text("Save UC Price") }
+                            } }
+                        }
                     }
                     if(tab=="Orders"||tab=="Repairs"||tab=="PUBG"||tab=="History") {
                         item { Button(onClick={load(when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->"orders"})}){Text("Refresh")} }
