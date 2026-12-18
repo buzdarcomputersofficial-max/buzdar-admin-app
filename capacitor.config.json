@@ -1,0 +1,9 @@
+{
+  "appId": "com.buzdar.nexora.admin",
+  "appName": "BUZDAR NEXORA Admin",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "allowMixedContent": false
+  }
+}
