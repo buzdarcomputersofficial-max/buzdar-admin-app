@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -57,6 +59,7 @@ private fun NexoraAdminApp() {
     var password by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf("Dashboard") }
     var message by remember { mutableStateOf("") }
+    var dashboardSummary by remember { mutableStateOf("Loading dashboard totals…") }
     var rows by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var productName by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Computer Accessories") }
@@ -73,6 +76,20 @@ private fun NexoraAdminApp() {
             message = if(rows.isEmpty()) "No records found." else ""
         }.addOnFailureListener { message = "FIRESTORE ERROR: ${it.localizedMessage}" }
     }
+    LaunchedEffect(allowed, tab) {
+        if (allowed && tab == "Dashboard") {
+            dashboardSummary = "Loading dashboard totals…"
+            try {
+                val orders = db.collection("orders").get().await()
+                val repairs = db.collection("repairRequests").get().await()
+                val products = db.collection("inventory").get().await()
+                val pubg = db.collection("pubgRequests").get().await()
+                val activeOrders = orders.documents.count { it.getString("status")?.equals("Completed", true) != true }
+                val activeRepairs = repairs.documents.count { it.getString("status")?.equals("Completed", true) != true }
+                dashboardSummary = "Active Orders: $activeOrders   •   Repairs: $activeRepairs   •   Products: ${products.size()}   •   PUBG Requests: ${pubg.size()}"
+            } catch (e: Exception) { dashboardSummary = "Dashboard totals unavailable: ${e.localizedMessage}" }
+        }
+    }
     MaterialTheme(colorScheme = darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF4C8DFF), background = androidx.compose.ui.graphics.Color(0xFF101827), surface = androidx.compose.ui.graphics.Color(0xFF182337))) {
         Scaffold(topBar = { TopAppBar(title={Text("BUZDAR NEXORA ADMIN")},actions={ if(allowed) IconButton(onClick={auth.signOut();user=null;allowed=false}){Icon(Icons.Default.Logout,"Sign out")} }) }) { padding ->
             LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -85,8 +102,9 @@ private fun NexoraAdminApp() {
                 } else {
                     item { Text("Admin Dashboard",style=MaterialTheme.typography.headlineSmall) }
                     item { Text("Signed in: ${user?.email ?: "Admin"}") }
-                    item { Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("Dashboard","Products","Orders","Repairs","PUBG","UC Rates","History").forEach { t -> FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("orders")};else->message=""}},label={Text(t)}) } } }
+                    item { Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("Dashboard","Products","Orders","Repairs","PUBG","UC Rates","History").forEach { t -> FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("orders")};else->message=""}},label={Text(t)}) } } }
                     if(tab=="Dashboard") {
+                        item { Text(dashboardSummary, style=MaterialTheme.typography.titleMedium) }
                         item { Button(onClick={load("orders")},modifier=Modifier.fillMaxWidth()){Text("Load Orders")} }
                         item { Button(onClick={load("repairRequests")},modifier=Modifier.fillMaxWidth()){Text("Load Repair Requests")} }
                         item { Button(onClick={load("inventory")},modifier=Modifier.fillMaxWidth()){Text("Manage Products")} }
