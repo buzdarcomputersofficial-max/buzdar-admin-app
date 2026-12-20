@@ -22,6 +22,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import android.net.Uri
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -184,9 +188,57 @@ private fun NexoraAdminApp() {
                                 Text("Phone: ${data["phone"] ?: "—"}")
                                 Text("Details: ${data["issue"] ?: data["total"] ?: data["ucAmount"] ?: "—"}")
                                 Text("Status: $current")
+                                val collectionName=when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->"orders"}
+                                val paymentMethod=data["paymentMethod"]?.toString()?.lowercase().orEmpty()
+                                val paymentStatus=data["paymentStatus"]?.toString().orEmpty()
+                                val needsVerification=(paymentMethod=="easypaisa" || paymentMethod=="jazzcash" || paymentStatus.contains("pending verification",true) || (paymentStatus.contains("pending",true) && data["receiptImage"]!=null))
+                                if(needsVerification) {
+                                    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF3A2B08))) {
+                                        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                            Text("ONLINE PAYMENT • ${paymentStatus.ifBlank { "Verification Required" }}",color=Color(0xFFFFD166),fontWeight=FontWeight.Bold)
+                                            val slip=data["receiptImage"]?.toString().orEmpty()
+                                            if(slip.isNotBlank()) PaymentSlipPreview(slip) else Text("Payment slip missing — do not approve.",color=Color(0xFFFFD166))
+                                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                                Button(onClick={scope.launch { try {
+                                                    if(user?.uid!=ADMIN_UID) throw Exception("Unauthorized")
+                                                    val approved=mapOf("paymentStatus" to "Verified","paymentVerifiedBy" to ADMIN_UID,"paymentVerifiedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"status" to "Payment Verified","updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
+                                                    db.collection(collectionName).document(id).update(approved).await()
+                                                    if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to "Payment Verified","updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
+                                                    message="Payment verified. Order can now be processed.";load(collectionName)
+                                                }catch(e:Exception){message="PAYMENT APPROVAL FAILED: ${e.localizedMessage}"} }},enabled=paymentStatus!="Verified",modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087F54))){Text("Approve Slip")}
+                                                OutlinedButton(onClick={scope.launch { try {
+                                                    if(user?.uid!=ADMIN_UID) throw Exception("Unauthorized")
+                                                    val rejected=mapOf("paymentStatus" to "Rejected","paymentRejectedBy" to ADMIN_UID,"paymentRejectedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"status" to "Payment Rejected","updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
+                                                    db.collection(collectionName).document(id).update(rejected).await()
+                                                    if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to "Payment Rejected","updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
+                                                    message="Payment rejected. Processing remains blocked.";load(collectionName)
+                                                }catch(e:Exception){message="PAYMENT REJECTION FAILED: ${e.localizedMessage}"} }},enabled=paymentStatus!="Rejected",modifier=Modifier.weight(1f)){Text("Reject")}
+                                            }
+                                        }
+                                    }
+                                }
+                                val statuses=when(tab) {
+                                    "Repairs" -> listOf("Pending","Request Confirmed","Diagnosis In Progress","Waiting for Customer Approval","In Progress","Waiting for Parts","Repair Completed","Ready for Pickup","Delivered","Completed","Cancelled")
+                                    "PUBG" -> listOf("Pending","Payment Verified","Processing","UC Sent","Completed","Payment Rejected","Cancelled")
+                                    else -> listOf("Pending","Order Placed","Order Confirmed","Order Processed","In Progress","Ready to Ship","Shipped","Out for Delivery","Delivered","Completed","Cancelled","Refund Initiated","Refunded")
+                                }
                                 var newStatus by remember(id) { mutableStateOf(current) }
-                                OutlinedTextField(newStatus,{newStatus=it},label={Text("New status")},modifier=Modifier.fillMaxWidth())
-                                Button(onClick={scope.launch { try { if(user?.uid!=ADMIN_UID) throw Exception("Unauthorized");db.collection(when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->"orders"}).document(id).update(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())).await();message="Status updated.";load(when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->"orders"}) }catch(e:Exception){message="UPDATE FAILED: ${e.localizedMessage}"} }}){Text("Save Status")}
+                                var statusMenu by remember(id) { mutableStateOf(false) }
+                                Box {
+                                    OutlinedButton(onClick={statusMenu=true},modifier=Modifier.fillMaxWidth()) { Text("Update Status: $newStatus");Icon(Icons.Default.ArrowDropDown,null) }
+                                    DropdownMenu(expanded=statusMenu,onDismissRequest={statusMenu=false}) {
+                                        statuses.forEach { option -> DropdownMenuItem(text={Text(option)},onClick={newStatus=option;statusMenu=false}) }
+                                    }
+                                }
+                                Button(onClick={scope.launch { try {
+                                    if(user?.uid!=ADMIN_UID) throw Exception("Unauthorized")
+                                    val verified=paymentStatus.equals("Verified",true) || paymentMethod=="cod" || paymentStatus.equals("Cash on Delivery",true) || (paymentStatus.isBlank() && data["receiptImage"]==null)
+                                    if(needsVerification && !verified && newStatus !in listOf("Payment Rejected","Cancelled")) throw Exception("Approve the uploaded payment slip before processing.")
+                                    val update=mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"statusTimeline" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to newStatus,"updatedAt" to System.currentTimeMillis(),"updatedBy" to ADMIN_UID)))
+                                    db.collection(collectionName).document(id).update(update).await()
+                                    if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
+                                    message="Status updated: $newStatus";load(collectionName)
+                                }catch(e:Exception){message="UPDATE FAILED: ${e.localizedMessage}"} }},enabled=!(needsVerification && !paymentStatus.equals("Verified",true) && newStatus !in listOf("Payment Rejected","Cancelled")),modifier=Modifier.fillMaxWidth()){Text("Save Status")}
                             } }
                         }
                     }
@@ -194,5 +246,21 @@ private fun NexoraAdminApp() {
                 if(message.isNotBlank()) item { Text(message,color=MaterialTheme.colorScheme.primary) }
             }
         }
+    }
+}
+
+@Composable
+private fun PaymentSlipPreview(raw: String) {
+    val bitmap = remember(raw) {
+        try {
+            val encoded = raw.substringAfter("base64,", raw).replace(Regex("\\s"), "")
+            val bytes = Base64.decode(encoded, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        } catch (_: Exception) { null }
+    }
+    if(bitmap != null) {
+        Image(bitmap=bitmap,contentDescription="Customer uploaded payment slip",modifier=Modifier.fillMaxWidth().heightIn(max=260.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+    } else {
+        Text("Uploaded slip could not be previewed. Verify manually before approval.",color=Color(0xFFFFD166))
     }
 }
