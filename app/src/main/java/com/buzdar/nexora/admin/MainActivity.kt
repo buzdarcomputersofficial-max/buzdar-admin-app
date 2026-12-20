@@ -358,3 +358,5 @@ private fun PaymentSlipPreview(raw: String) {
         Text("Uploaded slip could not be previewed. Verify manually before approval.",color=Color(0xFFFFD166))
     }
 }
+
+// Native APK build trigger: predefined product category dropdown is included above.
