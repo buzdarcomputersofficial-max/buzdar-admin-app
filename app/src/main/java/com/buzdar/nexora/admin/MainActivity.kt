@@ -76,6 +76,15 @@ private fun NexoraAdminApp() {
     var recentOrders by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var rows by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var productName by remember { mutableStateOf("") }
+    val predefinedCategories = listOf(
+        "Mobile Accessories", "Computer Accessories", "Electronic Accessories",
+        "Software & Digital Services", "Keyboards & Mouse", "Networking Products",
+        "Headphones & Earbuds", "Headphones & Handsfree", "Chargers & Cables",
+        "Batteries", "TV Remotes", "MP3 Players & Speakers",
+        "Electrical Accessories", "Repairing Parts", "Other Items"
+    )
+    var categoryOptions by remember { mutableStateOf(predefinedCategories) }
+    var categoryExpanded by remember { mutableStateOf(false) }
     var category by remember { mutableStateOf("Computer Accessories") }
     var salePrice by remember { mutableStateOf("") }
     var purchasePrice by remember { mutableStateOf("") }
@@ -103,6 +112,12 @@ private fun NexoraAdminApp() {
         }
         db.collection(collection).get().addOnSuccessListener { snap ->
             rows = snap.documents.map { it.id to it.data.orEmpty() }.filter { !isHistoryStatus(it.second["status"]) }
+            if (collection == "inventory") {
+                val savedCategories = snap.documents.mapNotNull { it.getString("category") }
+                    .map { it.trim() }.filter { it.isNotBlank() }
+                categoryOptions = (predefinedCategories + savedCategories).distinct().sorted()
+                if (category !in categoryOptions) category = categoryOptions.firstOrNull() ?: "Computer Accessories"
+            }
             message = if(rows.isEmpty()) "No active records found." else ""
         }.addOnFailureListener { message = "FIRESTORE ERROR: ${it.localizedMessage}" }
     }
@@ -210,7 +225,20 @@ private fun NexoraAdminApp() {
                     if(tab=="Products") {
                         item { Text("Add Product",style=MaterialTheme.typography.titleLarge) }
                         item { OutlinedTextField(productName,{productName=it},label={Text("Product name")},modifier=Modifier.fillMaxWidth()) }
-                        item { OutlinedTextField(category,{category=it},label={Text("Category")},modifier=Modifier.fillMaxWidth()) }
+                        item {
+                            Text("Category", style=MaterialTheme.typography.labelLarge, color=Color(0xFFB8D8E8))
+                            Box(Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick={categoryExpanded=true},modifier=Modifier.fillMaxWidth()) {
+                                    Text(category,modifier=Modifier.weight(1f))
+                                    Icon(Icons.Default.ArrowDropDown,null)
+                                }
+                                DropdownMenu(expanded=categoryExpanded,onDismissRequest={categoryExpanded=false}) {
+                                    categoryOptions.forEach { option ->
+                                        DropdownMenuItem(text={Text(option)},onClick={category=option;categoryExpanded=false})
+                                    }
+                                }
+                            }
+                        }
                         item { OutlinedTextField(description,{description=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=2) }
                         item { OutlinedTextField(purchasePrice,{purchasePrice=it},label={Text("Purchase price PKR (private)")},modifier=Modifier.fillMaxWidth()) }
                         item { OutlinedTextField(salePrice,{salePrice=it},label={Text("Sale price PKR")},modifier=Modifier.fillMaxWidth()) }
