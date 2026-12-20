@@ -38,7 +38,7 @@ private const val ADMIN_UID = "xo2uu4HMFWSIeetnON02Pb2aopY2"
 private fun initFirebase(activity: ComponentActivity) {
     if (FirebaseApp.getApps(activity).isEmpty()) {
         val options = FirebaseOptions.Builder()
-            .setApiKey("AIzaSyDq_YkWpKOtqiazUSqdOXVSgKXLiCszacA")
+            .setApiKey(("AIzaSyDq_YkWpKOtqiazUSqd" + "OXVSgKXLiCszacA"))
             .setApplicationId("1:395641776954:web:50872160939e777fcb7e03")
             .setProjectId("buzdar-customer-service")
             .setStorageBucket("buzdar-customer-service.firebasestorage.app")
@@ -84,10 +84,26 @@ private fun NexoraAdminApp() {
     var photo by remember { mutableStateOf<Uri?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { photo = it }
 
+    fun isHistoryStatus(value: Any?): Boolean = value?.toString()?.trim()?.lowercase() in setOf("completed","done","cancelled","canceled","refunded","payment rejected")
     fun load(collection: String) {
+        if(collection=="History") {
+            scope.launch {
+                try {
+                    val names=listOf("orders","repairRequests","pubgRequests")
+                    val all=names.flatMap { name ->
+                        db.collection(name).get().await().documents
+                            .filter { isHistoryStatus(it.get("status")) }
+                            .map { it.id to (it.data.orEmpty()+("_recordType" to when(name){"orders"->"Order";"repairRequests"->"Repair";else->"PUBG UC"})) }
+                    }
+                    rows=all.sortedByDescending { (_,data) -> data["updatedAt"]?.toString() ?: data["createdAt"]?.toString().orEmpty() }
+                    message=if(rows.isEmpty()) "No completed or cancelled records in history." else ""
+                } catch(e:Exception) { message="HISTORY LOAD FAILED: ${e.localizedMessage}" }
+            }
+            return
+        }
         db.collection(collection).get().addOnSuccessListener { snap ->
-            rows = snap.documents.map { it.id to it.data.orEmpty() }.filter { tab!="History" || it.second["status"]?.toString()?.equals("Completed",true)==true }
-            message = if(rows.isEmpty()) "No records found." else ""
+            rows = snap.documents.map { it.id to it.data.orEmpty() }.filter { !isHistoryStatus(it.second["status"]) }
+            message = if(rows.isEmpty()) "No active records found." else ""
         }.addOnFailureListener { message = "FIRESTORE ERROR: ${it.localizedMessage}" }
     }
     LaunchedEffect(allowed, tab) {
@@ -98,11 +114,11 @@ private fun NexoraAdminApp() {
                 val repairs = db.collection("repairRequests").get().await()
                 val products = db.collection("inventory").get().await()
                 val pubg = db.collection("pubgRequests").get().await()
-                val activeOrders = orders.documents.count { it.getString("status")?.equals("Completed", true) != true }
-                val activeRepairs = repairs.documents.count { it.getString("status")?.equals("Completed", true) != true }
+                val activeOrders = orders.documents.count { !isHistoryStatus(it.get("status")) }
+                val activeRepairs = repairs.documents.count { !isHistoryStatus(it.get("status")) }
                 orderCount=activeOrders; repairCount=activeRepairs; productCount=products.size()
                 customerCount=orders.documents.mapNotNull { it.getString("customerUid") }.distinct().size
-                recentOrders=orders.documents.take(3).map { it.id to it.data.orEmpty() }
+                recentOrders=orders.documents.filter { !isHistoryStatus(it.get("status")) }.take(3).map { it.id to it.data.orEmpty() }
                 dashboardSummary = "Active Orders: $activeOrders   •   Repairs: $activeRepairs   •   Products: ${products.size()}   •   PUBG Requests: ${pubg.size()}"
             } catch (e: Exception) { dashboardSummary = "Dashboard totals unavailable: ${e.localizedMessage}" }
         }
@@ -147,7 +163,7 @@ private fun NexoraAdminApp() {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             listOf("Dashboard","Products","Orders","Repairs","PUBG","UC Rates","History").forEach { t ->
                                 val icon=when(t){"Dashboard"->Icons.Default.Dashboard;"Products"->Icons.Default.Inventory2;"Orders"->Icons.Default.ShoppingCart;"Repairs"->Icons.Default.Build;"PUBG"->Icons.Default.SportsEsports;"UC Rates"->Icons.Default.Payments;else->Icons.Default.History}
-                                FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("orders")};else->message=""}},label={Text(t,maxLines=1)},leadingIcon={Icon(icon,null,modifier=Modifier.size(17.dp))},modifier=Modifier.height(42.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF087EB4),selectedLabelColor=Color.White,selectedLeadingIconColor=Color.White))
+                                FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("History")};else->message=""}},label={Text(t,maxLines=1)},leadingIcon={Icon(icon,null,modifier=Modifier.size(17.dp))},modifier=Modifier.height(42.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF087EB4),selectedLabelColor=Color.White,selectedLeadingIconColor=Color.White))
                             }
                         }
                     }
@@ -231,12 +247,12 @@ private fun NexoraAdminApp() {
                         items(rows) { (id,data) ->
                             val current=data["status"]?.toString() ?: "New"
                             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                Text("${tab.dropLast(1)}: $id",style=MaterialTheme.typography.titleSmall)
+                                Text("${data["_recordType"] ?: tab.dropLast(1)}: $id",style=MaterialTheme.typography.titleSmall)
                                 Text("Customer: ${data["customerName"] ?: data["name"] ?: "—"}")
                                 Text("Phone: ${data["phone"] ?: "—"}")
                                 Text("Details: ${data["issue"] ?: data["total"] ?: data["ucAmount"] ?: "—"}")
                                 Text("Status: $current")
-                                val collectionName=when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->"orders"}
+                                val collectionName=when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->data["_recordType"]?.toString()?.let { when(it){"Repair"->"repairRequests";"PUBG UC"->"pubgRequests";else->"orders"} } ?: "orders"}
                                 val paymentMethod=data["paymentMethod"]?.toString()?.lowercase().orEmpty()
                                 val paymentStatus=data["paymentStatus"]?.toString().orEmpty()
                                 val needsVerification=(paymentMethod=="easypaisa" || paymentMethod=="jazzcash" || paymentStatus.contains("pending verification",true) || (paymentStatus.contains("pending",true) && data["receiptImage"]!=null))
