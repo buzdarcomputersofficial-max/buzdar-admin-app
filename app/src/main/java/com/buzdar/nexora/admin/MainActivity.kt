@@ -303,7 +303,8 @@ private fun NexoraAdminApp() {
                                     db.collection(collectionName).document(id).update(update).await()
                                     if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
                                     message="Status updated: $newStatus";load(collectionName)
-                                }                                }catch(e:Exception){message="UPDATE FAILED: ${e.localizedMessage}"} }},enabled=!(needsVerification && !paymentStatus.equals("Verified",true) && newStatus !in listOf("Payment Rejected","Cancelled")),modifier=Modifier.fillMaxWidth()){Text("Save Status")}
+                                }catch(e:Exception){message="UPDATE FAILED: ${e.localizedMessage}"} }},enabled=!(needsVerification && !paymentStatus.equals("Verified",true) && newStatus !in listOf("Payment Rejected","Cancelled")),modifier=Modifier.fillMaxWidth()){Text("Save Status")}
+                                }
                             } }
                         }
                     }
