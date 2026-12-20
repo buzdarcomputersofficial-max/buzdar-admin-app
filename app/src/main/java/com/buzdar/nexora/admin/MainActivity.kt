@@ -252,6 +252,7 @@ private fun NexoraAdminApp() {
                                 Text("Phone: ${data["phone"] ?: "—"}")
                                 Text("Details: ${data["issue"] ?: data["total"] ?: data["ucAmount"] ?: "—"}")
                                 Text("Status: $current")
+                                if(tab!="History") {
                                 val collectionName=when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->data["_recordType"]?.toString()?.let { when(it){"Repair"->"repairRequests";"PUBG UC"->"pubgRequests";else->"orders"} } ?: "orders"}
                                 val paymentMethod=data["paymentMethod"]?.toString()?.lowercase().orEmpty()
                                 val paymentStatus=data["paymentStatus"]?.toString().orEmpty()
@@ -302,7 +303,7 @@ private fun NexoraAdminApp() {
                                     db.collection(collectionName).document(id).update(update).await()
                                     if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
                                     message="Status updated: $newStatus";load(collectionName)
-                                }catch(e:Exception){message="UPDATE FAILED: ${e.localizedMessage}"} }},enabled=!(needsVerification && !paymentStatus.equals("Verified",true) && newStatus !in listOf("Payment Rejected","Cancelled")),modifier=Modifier.fillMaxWidth()){Text("Save Status")}
+                                }                                }catch(e:Exception){message="UPDATE FAILED: ${e.localizedMessage}"} }},enabled=!(needsVerification && !paymentStatus.equals("Verified",true) && newStatus !in listOf("Payment Rejected","Cancelled")),modifier=Modifier.fillMaxWidth()){Text("Save Status")}
                             } }
                         }
                     }
