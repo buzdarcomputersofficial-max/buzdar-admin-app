@@ -108,7 +108,7 @@ private fun NexoraAdminApp() {
         }
     }
     MaterialTheme(colorScheme = darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF22D3EE), secondary = androidx.compose.ui.graphics.Color(0xFF06B6D4), tertiary = androidx.compose.ui.graphics.Color(0xFF67E8F9), background = androidx.compose.ui.graphics.Color(0xFF071722), surface = androidx.compose.ui.graphics.Color(0xFF102A38))) {
-        Scaffold(topBar = { TopAppBar(title={Column(verticalArrangement=Arrangement.spacedBy(0.dp)){Text("BUZDAR NEXORA",fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleMedium);Text("ADMIN • BUSINESS CONTROL",style=MaterialTheme.typography.labelSmall,color=Color(0xFF22D3EE))}},actions={ if(allowed) IconButton(onClick={auth.signOut();user=null;allowed=false}){Icon(Icons.Default.Logout,"Sign out")} }) }) { padding ->
+        Scaffold(topBar = { TopAppBar(title={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Box(Modifier.size(40.dp).background(Brush.linearGradient(listOf(Color(0xFF00D9F5),Color(0xFF0879C9))),RoundedCornerShape(12.dp)),contentAlignment=androidx.compose.ui.Alignment.Center){Text("N",color=Color(0xFF041B32),fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineMedium)};Column(verticalArrangement=Arrangement.spacedBy(0.dp)){Text("BUZDAR NEXORA",fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleMedium);Text("ADMIN CONTROL CENTER",style=MaterialTheme.typography.labelSmall,color=Color(0xFF22D3EE))}}},actions={ if(allowed) IconButton(onClick={auth.signOut();user=null;allowed=false}){Icon(Icons.Default.Logout,"Sign out",tint=Color(0xFF8BEFFF)} },colors=TopAppBarDefaults.topAppBarColors(containerColor=Color(0xFF092330),titleContentColor=Color.White) ) }) { padding ->
             LazyColumn(Modifier.fillMaxSize().padding(padding).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 if (!allowed) {
                     item { Text("Admin Secure Login",style=MaterialTheme.typography.headlineSmall) }
@@ -118,30 +118,78 @@ private fun NexoraAdminApp() {
                     item { Text("Only the authorized Buzdar Admin account can access this app.") }
                 } else {
                     item {
-                        Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp)) {
-                            Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF061B36),Color(0xFF007F9E)))).padding(18.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                                Column(verticalArrangement=Arrangement.spacedBy(5.dp)) { Text("BUZDAR ADMIN",color=Color(0xFF45E8FF),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineSmall); Text("Business Control Panel",color=Color.White); Text("Smart operations. Trusted service.",color=Color(0xFFB8F5FF)) }
-                                Icon(Icons.Default.AdminPanelSettings,null,tint=Color(0xFF4CEBFF),modifier=Modifier.size(52.dp))
+                        Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF062B49))) {
+                            Row(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF041B36),Color(0xFF075A83),Color(0xFF00AFC6)))).padding(horizontal=18.dp,vertical=17.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                    Text("BUZDAR ADMIN",color=Color(0xFF48E9FF),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineSmall)
+                                    Text("Business Control Panel",color=Color.White,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium)
+                                    Text("Smart operations. Trusted service.",color=Color(0xFFB8F5FF),style=MaterialTheme.typography.bodyMedium)
+                                }
+                                Box(Modifier.size(62.dp).background(Color(0x2222D3EE),RoundedCornerShape(18.dp)),contentAlignment=androidx.compose.ui.Alignment.Center) { Icon(Icons.Default.AdminPanelSettings,null,tint=Color(0xFF4CEBFF),modifier=Modifier.size(42.dp)) }
                             }
                         }
                     }
-                    item { Text("Dashboard Overview",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold) }
-                    item { Text("Manage your business efficiently",color=MaterialTheme.colorScheme.onSurfaceVariant) }
-                    item { Text("Signed in: ${user?.email ?: "Admin"}") }
-                    item { Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(7.dp)) { listOf("Dashboard","Products","Orders","Repairs","PUBG","UC Rates","History").forEach { t -> FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("orders")};else->message=""}},label={Text(t,maxLines=1)},modifier=Modifier.height(38.dp)) } } }
+                    item {
+                        Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                            Text("Dashboard Overview",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.ExtraBold,color=Color(0xFFF2FAFF))
+                            Text("Manage your business efficiently",color=Color(0xFFB3C8D5),style=MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    item {
+                        Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102E42))) {
+                            Row(Modifier.padding(horizontal=12.dp,vertical=10.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                Icon(Icons.Default.AccountCircle,null,tint=Color(0xFF35DDF5),modifier=Modifier.size(22.dp))
+                                Text("  Signed in: ${user?.email ?: "Admin"}",color=Color(0xFFD7EAF3),style=MaterialTheme.typography.bodySmall,maxLines=1)
+                            }
+                        }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            listOf("Dashboard","Products","Orders","Repairs","PUBG","UC Rates","History").forEach { t ->
+                                val icon=when(t){"Dashboard"->Icons.Default.Dashboard;"Products"->Icons.Default.Inventory2;"Orders"->Icons.Default.ShoppingCart;"Repairs"->Icons.Default.Build;"PUBG"->Icons.Default.SportsEsports;"UC Rates"->Icons.Default.Payments;else->Icons.Default.History}
+                                FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("orders")};else->message=""}},label={Text(t,maxLines=1)},leadingIcon={Icon(icon,null,modifier=Modifier.size(17.dp))},modifier=Modifier.height(42.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF087EB4),selectedLabelColor=Color.White,selectedLeadingIconColor=Color.White))
+                            }
+                        }
+                    }
                     if(tab=="Dashboard") {
-                        item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                            Card(onClick={tab="Orders";load("orders")},modifier=Modifier.weight(1f).height(94.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0756A8))) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.ShoppingCart,null,tint=Color.White);Text("Total Orders",color=Color.White);Text(orderCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) } }
-                            Card(onClick={tab="Repairs";load("repairRequests")},modifier=Modifier.weight(1f).height(94.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF07834C))) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.Build,null,tint=Color.White);Text("Repair Requests",color=Color.White);Text(repairCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) } }
-                        } }
-                        item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                            Card(onClick={tab="Products";load("inventory")},modifier=Modifier.weight(1f).height(94.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFB86A08))) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.Inventory2,null,tint=Color.White);Text("Products",color=Color.White);Text(productCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) } }
-                            Card(Modifier.weight(1f).height(94.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF5735A5))) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.People,null,tint=Color.White);Text("Customers",color=Color.White);Text(customerCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) } }
-                        } }
-                        item { Text("Recent Orders",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold) }
-                        items(recentOrders) { (id,data) -> Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102E42))) { Row(Modifier.padding(12.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("#${id.take(8)}",color=Color(0xFF8CEFFF),fontWeight=FontWeight.Bold);Text(data["customerName"]?.toString() ?: data["name"]?.toString() ?: "Customer",color=Color.White);Text("PKR ${data["total"] ?: "—"}",color=Color(0xFFB9D7E4)) }; Text(data["status"]?.toString() ?: "New",color=Color(0xFF6FFFD2),fontWeight=FontWeight.Bold) } } }
-                        item { Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D3945))) { Row(Modifier.padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.VerifiedUser,null,tint=Color(0xFF43E69A));Column(Modifier.padding(start=10.dp)) { Text("System Status",color=Color.White,fontWeight=FontWeight.Bold);Text("Connected to BUZDAR NEXORA Firebase",color=Color(0xFF9CEBDB)) } } } }
-                        item { Text("Existing Firebase data is connected to the BUZDAR NEXORA project.",color=MaterialTheme.colorScheme.onSurfaceVariant) }
+                        item {
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Card(onClick={tab="Orders";load("orders")},modifier=Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0756A8))) {
+                                    Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.ShoppingCart,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Total Orders",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(orderCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                                }
+                                Card(onClick={tab="Repairs";load("repairRequests")},modifier=Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF07834C))) {
+                                    Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.Build,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Repair Requests",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(repairCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                                }
+                            }
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Card(onClick={tab="Products";load("inventory")},modifier=Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFB86A08))) {
+                                    Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.Inventory2,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Products",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(productCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                                }
+                                Card(Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF5735A5))) {
+                                    Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.People,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Customers",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(customerCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                                }
+                            }
+                        }
+                        item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Text("Recent Orders",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=Color(0xFFF2FAFF));TextButton(onClick={tab="Orders";load("orders")}) { Text("View All",color=Color(0xFF38DDF5)) } } }
+                        items(recentOrders) { (id,data) ->
+                            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102E42))) {
+                                Row(Modifier.fillMaxWidth().padding(13.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text("#${id.take(8).uppercase()}",color=Color(0xFF8CEFFF),fontWeight=FontWeight.ExtraBold);Text(data["customerName"]?.toString() ?: data["name"]?.toString() ?: "Customer",color=Color.White);Text("PKR ${data["total"] ?: "—"}",color=Color(0xFFB9D7E4),style=MaterialTheme.typography.bodySmall) }
+                                    Surface(shape=RoundedCornerShape(20.dp),color=Color(0x2235DDAA)) { Text(data["status"]?.toString() ?: "New",Modifier.padding(horizontal=10.dp,vertical=6.dp),color=Color(0xFF6FFFD2),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium) }
+                                }
+                            }
+                        }
+                        item {
+                            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D3945))) {
+                                Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Default.VerifiedUser,null,tint=Color(0xFF43E69A),modifier=Modifier.size(30.dp))
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text("System Status",color=Color.White,fontWeight=FontWeight.ExtraBold);Text("Connected to BUZDAR NEXORA Firebase",color=Color(0xFF9CEBDB),style=MaterialTheme.typography.bodySmall) }
+                                    Surface(shape=RoundedCornerShape(30.dp),color=Color(0x2235DDAA)) { Text("ONLINE",Modifier.padding(horizontal=9.dp,vertical=5.dp),color=Color(0xFF6FFFD2),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold) }
+                                }
+                            }
+                        }
                     }
                     if(tab=="Products") {
                         item { Text("Add Product",style=MaterialTheme.typography.titleLarge) }
