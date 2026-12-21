@@ -73,6 +73,9 @@ private fun NexoraAdminApp() {
     var repairCount by remember { mutableIntStateOf(0) }
     var productCount by remember { mutableIntStateOf(0) }
     var customerCount by remember { mutableIntStateOf(0) }
+    var newOrderCount by remember { mutableIntStateOf(0) }
+    var pendingOrderCount by remember { mutableIntStateOf(0) }
+    var totalRevenue by remember { mutableStateOf(0.0) }
     var recentOrders by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var rows by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var productName by remember { mutableStateOf("") }
@@ -133,6 +136,9 @@ private fun NexoraAdminApp() {
                 val activeRepairs = repairs.documents.count { !isHistoryStatus(it.get("status")) }
                 orderCount=activeOrders; repairCount=activeRepairs; productCount=products.size()
                 customerCount=orders.documents.mapNotNull { it.getString("customerUid") }.distinct().size
+                newOrderCount=orders.documents.count { it.getString("status")?.lowercase() in setOf("new","pending","order placed") }
+                pendingOrderCount=orders.documents.count { it.getString("status")?.lowercase() in setOf("pending","new") }
+                totalRevenue=orders.documents.filter { it.getString("paymentStatus")?.equals("Verified",true)==true || it.getString("paymentMethod")?.equals("cod",true)==true || it.getString("paymentStatus")?.equals("Cash on Delivery",true)==true }.sumOf { (it.get("total") as? Number)?.toDouble() ?: (it.get("totalAmount") as? Number)?.toDouble() ?: 0.0 }
                 recentOrders=orders.documents.filter { !isHistoryStatus(it.get("status")) }.take(3).map { it.id to it.data.orEmpty() }
                 dashboardSummary = "Active Orders: $activeOrders   •   Repairs: $activeRepairs   •   Products: ${products.size()}   •   PUBG Requests: ${pubg.size()}"
             } catch (e: Exception) { dashboardSummary = "Dashboard totals unavailable: ${e.localizedMessage}" }
@@ -198,8 +204,26 @@ private fun NexoraAdminApp() {
                                 Card(onClick={tab="Products";load("inventory")},modifier=Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFB86A08))) {
                                     Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.Inventory2,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Products",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(productCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
                                 }
-                                Card(Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF5735A5))) {
+                                Card(onClick={tab="Customers";load("orders")},modifier=Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF5735A5))) {
                                     Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.People,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Customers",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(customerCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                                }
+                            }
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Card(onClick={tab="Orders";load("orders")},modifier=Modifier.weight(1f).height(100.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF8B202B))) {
+                                    Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Text("NEW ORDERS",color=Color.White,fontWeight=FontWeight.Bold);Text(newOrderCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                                }
+                                Card(onClick={tab="Orders";load("orders")},modifier=Modifier.weight(1f).height(100.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF9B3B20))) {
+                                    Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Text("PENDING ORDERS",color=Color.White,fontWeight=FontWeight.Bold);Text(pendingOrderCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                                }
+                            }
+                        }
+                        item {
+                            Card(onClick={tab="Revenue";load("orders")},modifier=Modifier.fillMaxWidth().height(88.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF075B61))) {
+                                Row(Modifier.fillMaxSize().padding(16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                                    Text("TOTAL REVENUE",color=Color.White,fontWeight=FontWeight.Bold)
+                                    Text("PKR "+String.format(java.util.Locale.US,"%,.0f",totalRevenue),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleLarge)
                                 }
                             }
                         }
@@ -270,7 +294,7 @@ private fun NexoraAdminApp() {
                             } }
                         }
                     }
-                    if(tab=="Orders"||tab=="Repairs"||tab=="PUBG"||tab=="History") {
+                    if(tab=="Orders"||tab=="Repairs"||tab=="PUBG"||tab=="History"||tab=="Customers"||tab=="Revenue") {
                         item { Button(onClick={load(when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->"orders"})}){Text("Refresh")} }
                         items(rows) { (id,data) ->
                             val current=data["status"]?.toString() ?: "New"
