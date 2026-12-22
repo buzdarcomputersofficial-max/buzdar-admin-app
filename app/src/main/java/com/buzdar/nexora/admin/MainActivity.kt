@@ -31,7 +31,12 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.storage.FirebaseStorage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+import org.json.JSONObject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -62,7 +67,6 @@ private fun NexoraAdminApp() {
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
-    val storage = remember { FirebaseStorage.getInstance() }
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf(auth.currentUser) }
     var allowed by remember { mutableStateOf(user?.uid == ADMIN_UID) }
@@ -307,13 +311,9 @@ private fun NexoraAdminApp() {
                                     ?: throw Exception("Selected photo could not be read. Please choose the photo again.")
                                 if (bytes.isEmpty()) throw Exception("Selected photo is empty. Please choose another photo.")
                                 if (bytes.size >= 5 * 1024 * 1024) throw Exception("Photo must be smaller than 5 MB.")
-                                val bucketStorage = FirebaseStorage.getInstance("gs://buzdar-customer-service.firebasestorage.app")
-                                val ref = bucketStorage.reference.child("product-images/${java.util.UUID.randomUUID()}_${safeName}.${extension}")
-                                val metadata = com.google.firebase.storage.StorageMetadata.Builder()
-                                    .setContentType(mimeType)
-                                    .build()
-                                val upload = ref.putBytes(bytes, metadata).await()
-                                imageUrl = upload.storage.downloadUrl.await().toString()
+                                val idToken = auth.currentUser?.getIdToken(false)?.await()?.token
+                                    ?: throw Exception("Admin sign-in expired. Please sign in again.")
+                                imageUrl = uploadProductImage(context, uri, safeName, mimeType, bytes, idToken)
                                 if (imageUrl.isBlank()) throw Exception("Photo upload finished but Firebase did not return its download URL.")
                             }
                             val productRef=db.collection("inventory").document()
@@ -428,3 +428,78 @@ private fun PaymentSlipPreview(raw: String) {
 }
 
 // Native APK build trigger: predefined product category dropdown is included above.
+
+
+private suspend fun uploadProductImage(
+    context: android.content.Context,
+    uri: Uri,
+    safeName: String,
+    mimeType: String,
+    bytes: ByteArray,
+    idToken: String
+): String = withContext(Dispatchers.IO) {
+    val authConnection = (URL("https://buzdar-imagekit-signer.vercel.app/api/imagekit-auth").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 20000
+        readTimeout = 20000
+        setRequestProperty("Authorization", "Bearer $idToken")
+        setRequestProperty("Accept", "application/json")
+    }
+    val authCode = try { authConnection.responseCode } catch (e: Exception) {
+        authConnection.disconnect()
+        throw Exception("Could not contact secure image service: ${e.localizedMessage}")
+    }
+    val authBody = (if (authCode in 200..299) authConnection.inputStream else authConnection.errorStream)
+        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+    authConnection.disconnect()
+    if (authCode !in 200..299) {
+        val reason = try { JSONObject(authBody).optString("error", "Secure image service error ($authCode).") } catch (_: Exception) { "Secure image service error ($authCode)." }
+        throw Exception(reason)
+    }
+    val auth = JSONObject(authBody)
+    val token = auth.optString("token")
+    val expire = auth.optLong("expire")
+    val signature = auth.optString("signature")
+    val publicKey = auth.optString("publicKey")
+    if (token.isBlank() || signature.isBlank() || publicKey.isBlank() || expire <= 0L) {
+        throw Exception("Secure image service returned incomplete upload credentials.")
+    }
+    val boundary = "----BuzdarNexora${UUID.randomUUID().toString().replace("-", "")}"
+    val upload = (URL("https://upload.imagekit.io/api/v1/files/upload").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        doOutput = true
+        connectTimeout = 30000
+        readTimeout = 60000
+        setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        setRequestProperty("Accept", "application/json")
+    }
+    upload.outputStream.buffered().use { out ->
+        fun field(name: String, value: String) {
+            out.write("--$boundary\r\n".toByteArray(Charsets.UTF_8))
+            out.write("Content-Disposition: form-data; name=\"$name\"\r\n\r\n".toByteArray(Charsets.UTF_8))
+            out.write(value.toByteArray(Charsets.UTF_8))
+            out.write("\r\n".toByteArray(Charsets.UTF_8))
+        }
+        field("publicKey", publicKey)
+        field("token", token)
+        field("expire", expire.toString())
+        field("signature", signature)
+        field("fileName", "${safeName}_${UUID.randomUUID()}.jpg")
+        out.write("--$boundary\r\n".toByteArray(Charsets.UTF_8))
+        out.write("Content-Disposition: form-data; name=\"file\"; filename=\"product.jpg\"\r\n".toByteArray(Charsets.UTF_8))
+        out.write("Content-Type: $mimeType\r\n\r\n".toByteArray(Charsets.UTF_8))
+        out.write(bytes)
+        out.write("\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8))
+    }
+    val uploadCode = upload.responseCode
+    val uploadBody = (if (uploadCode in 200..299) upload.inputStream else upload.errorStream)
+        ?.bufferedReader()?.use { it.readText() }.orEmpty()
+    upload.disconnect()
+    if (uploadCode !in 200..299) {
+        val reason = try { JSONObject(uploadBody).optString("message", "ImageKit upload failed ($uploadCode).") } catch (_: Exception) { "ImageKit upload failed ($uploadCode)." }
+        throw Exception(reason)
+    }
+    val imageUrl = JSONObject(uploadBody).optString("url")
+    if (imageUrl.isBlank()) throw Exception("ImageKit uploaded the photo but returned no image URL.")
+    imageUrl
+}
