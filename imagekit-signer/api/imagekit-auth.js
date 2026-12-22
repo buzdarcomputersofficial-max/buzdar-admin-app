@@ -11,7 +11,7 @@ export default async function handler(req, res) {
     res.setHeader("Allow", "POST");
     return res.status(405).json({ error: "Method not allowed." });
   }
-  const idToken = String(req.headers.authorization || "").match(/^Bearer\\s+(.+)$/i)?.[1];
+  const idToken = String(req.headers.authorization || "").match(/^Bearer\s+(.+)$/i)?.[1];
   if (!idToken) return res.status(401).json({ error: "Admin sign-in required." });
   try {
     const { payload } = await jwtVerify(idToken, jwks, {
