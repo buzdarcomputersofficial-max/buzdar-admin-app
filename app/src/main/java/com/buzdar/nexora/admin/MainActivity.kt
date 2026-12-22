@@ -97,10 +97,10 @@ private suspend fun uploadProductImageToImageKit(
     }
     DataOutputStream(upload.outputStream).use { out ->
         fun field(name: String, value: String) {
-            out.writeBytes("--$boundary\r\\n")
-            out.writeBytes("Content-Disposition: form-data; name=\"$name\"\r\\n\r\\n")
+            out.writeBytes("--$boundary\r\n")
+            out.writeBytes("Content-Disposition: form-data; name=\"$name\"\r\n\r\n")
             out.write(value.toByteArray(Charsets.UTF_8))
-            out.writeBytes("\r\\n")
+            out.writeBytes("\r\n")
         }
         field("token", credentials.getString("token"))
         field("expire", credentials.getLong("expire").toString())
@@ -108,11 +108,11 @@ private suspend fun uploadProductImageToImageKit(
         field("publicKey", credentials.getString("publicKey"))
         field("fileName", filename)
         field("folder", "/buzdar-products")
-        out.writeBytes("--$boundary\r\\n")
-        out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"$filename\"\r\\n")
-        out.writeBytes("Content-Type: $mimeType\r\\n\r\\n")
+        out.writeBytes("--$boundary\r\n")
+        out.writeBytes("Content-Disposition: form-data; name=\"file\"; filename=\"$filename\"\r\n")
+        out.writeBytes("Content-Type: $mimeType\r\n\r\n")
         out.write(bytes)
-        out.writeBytes("\r\\n--$boundary--\r\\n")
+        out.writeBytes("\r\n--$boundary--\r\n")
         out.flush()
     }
     val uploadCode = upload.responseCode
