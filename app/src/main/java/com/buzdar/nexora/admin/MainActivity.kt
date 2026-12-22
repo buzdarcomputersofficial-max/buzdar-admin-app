@@ -305,10 +305,9 @@ private fun NexoraAdminApp() {
                                 val metadata = com.google.firebase.storage.StorageMetadata.Builder()
                                     .setContentType(mimeType)
                                     .build()
-                                val uploaded = ref.putFile(uri, metadata).await()
-                                val storedRef = uploaded.storage
-                                storedRef.metadata.await()
-                                imageUrl = storedRef.downloadUrl.await().toString()
+                                ref.putFile(uri, metadata).await()
+                                ref.metadata.await()
+                                imageUrl = ref.downloadUrl.await().toString()
                                 if (imageUrl.isBlank()) throw Exception("Image uploaded but Firebase did not return a download URL.")
                             }
                             val productRef=db.collection("inventory").document()
