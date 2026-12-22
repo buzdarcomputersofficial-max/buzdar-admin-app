@@ -128,21 +128,41 @@ private fun NexoraAdminApp() {
         if (allowed && tab == "Dashboard") {
             dashboardSummary = "Loading dashboard totals…"
             try {
-                val orders = db.collection("orders").get().await()
                 val repairs = db.collection("repairRequests").get().await()
                 val products = db.collection("inventory").get().await()
                 val pubg = db.collection("pubgRequests").get().await()
-                val activeOrders = orders.documents.count { !isHistoryStatus(it.get("status")) }
-                val activeRepairs = repairs.documents.count { !isHistoryStatus(it.get("status")) }
-                orderCount=activeOrders; repairCount=activeRepairs; productCount=products.size()
-                customerCount=orders.documents.mapNotNull { it.getString("customerUid") }.distinct().size
-                newOrderCount=orders.documents.count { it.getString("status")?.lowercase() in setOf("new","pending","order placed") }
-                pendingOrderCount=orders.documents.count { it.getString("status")?.lowercase() in setOf("pending","new") }
-                totalRevenue=orders.documents.filter { it.getString("paymentStatus")?.equals("Verified",true)==true || it.getString("paymentMethod")?.equals("cod",true)==true || it.getString("paymentStatus")?.equals("Cash on Delivery",true)==true }.sumOf { (it.get("total") as? Number)?.toDouble() ?: (it.get("totalAmount") as? Number)?.toDouble() ?: 0.0 }
-                recentOrders=orders.documents.filter { !isHistoryStatus(it.get("status")) }.take(3).map { it.id to it.data.orEmpty() }
-                dashboardSummary = "Active Orders: $activeOrders   •   Repairs: $activeRepairs   •   Products: ${products.size()}   •   PUBG Requests: ${pubg.size()}"
+                repairCount = repairs.documents.count { !isHistoryStatus(it.get("status")) }
+                productCount = products.size()
+                dashboardSummary = "Dashboard totals are live."
             } catch (e: Exception) { dashboardSummary = "Dashboard totals unavailable: ${e.localizedMessage}" }
         }
+    }
+    DisposableEffect(allowed, tab) {
+        if (allowed && tab == "Dashboard") {
+            val registration = db.collection("orders").addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    dashboardSummary = "Order counts unavailable: ${error.localizedMessage}"
+                } else if (snapshot != null) {
+                    val docs = snapshot.documents
+                    fun normalizedStatus(document: com.google.firebase.firestore.DocumentSnapshot): String =
+                        document.get("status")?.toString()?.trim()?.lowercase()
+                            ?.replace(Regex("[_-]+"), " ")?.replace(Regex("\\s+"), " ").orEmpty()
+                    val active = docs.filter { !isHistoryStatus(it.get("status")) }
+                    orderCount = active.size
+                    customerCount = docs.mapNotNull { it.getString("customerUid") }.distinct().size
+                    newOrderCount = active.count { normalizedStatus(it) in setOf("new", "order placed") }
+                    pendingOrderCount = active.count { normalizedStatus(it) == "pending" }
+                    totalRevenue = docs.filter {
+                        it.getString("paymentStatus")?.equals("Verified", true) == true ||
+                        it.getString("paymentMethod")?.equals("cod", true) == true ||
+                        it.getString("paymentStatus")?.equals("Cash on Delivery", true) == true
+                    }.sumOf { (it.get("total") as? Number)?.toDouble() ?: (it.get("totalAmount") as? Number)?.toDouble() ?: 0.0 }
+                    recentOrders = active.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: 0L }
+                        .take(3).map { it.id to it.data.orEmpty() }
+                }
+            }
+            onDispose { registration.remove() }
+        } else onDispose { }
     }
     MaterialTheme(colorScheme = darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF22D3EE), secondary = androidx.compose.ui.graphics.Color(0xFF06B6D4), tertiary = androidx.compose.ui.graphics.Color(0xFF67E8F9), background = androidx.compose.ui.graphics.Color(0xFF071722), surface = androidx.compose.ui.graphics.Color(0xFF102A38))) {
         Scaffold(topBar = { TopAppBar(title={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){Box(Modifier.size(40.dp).background(Brush.linearGradient(listOf(Color(0xFF00D9F5),Color(0xFF0879C9))),RoundedCornerShape(12.dp)),contentAlignment=androidx.compose.ui.Alignment.Center){Text("N",color=Color(0xFF041B32),fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineMedium)};Column(verticalArrangement=Arrangement.spacedBy(0.dp)){Text("BUZDAR NEXORA",fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleMedium);Text("ADMIN CONTROL CENTER",style=MaterialTheme.typography.labelSmall,color=Color(0xFF22D3EE))}}},actions={ if(allowed) IconButton(onClick={auth.signOut();user=null;allowed=false}){Icon(Icons.Default.Logout,"Sign out",tint=Color(0xFF8BEFFF))} },colors=TopAppBarDefaults.topAppBarColors(containerColor=Color(0xFF092330),titleContentColor=Color.White) ) }) { padding ->
@@ -272,7 +292,25 @@ private fun NexoraAdminApp() {
                             if(user?.uid!=ADMIN_UID) throw Exception("Admin authorization required.")
                             if(productName.isBlank()||salePrice.toDoubleOrNull()==null) throw Exception("Enter product name and valid sale price.")
                             var imageUrl=""
-                            photo?.let { uri -> val ref=storage.reference.child("product-images/${System.currentTimeMillis()}_${productName.replace(Regex("[^A-Za-z0-9]"),"_")}.jpg");ref.putFile(uri).await();imageUrl=ref.downloadUrl.await().toString() }
+                            photo?.let { uri ->
+                                val mimeType = contentResolver.getType(uri) ?: "image/jpeg"
+                                val extension = when (mimeType.lowercase()) {
+                                    "image/png" -> "png"
+                                    "image/webp" -> "webp"
+                                    "image/gif" -> "gif"
+                                    else -> "jpg"
+                                }
+                                val safeName = productName.trim().replace(Regex("[^A-Za-z0-9_-]"), "_").take(50).ifBlank { "product" }
+                                val ref = storage.reference.child("product-images/${java.util.UUID.randomUUID()}_${safeName}.${extension}")
+                                val metadata = com.google.firebase.storage.StorageMetadata.Builder()
+                                    .setContentType(mimeType)
+                                    .build()
+                                val uploaded = ref.putFile(uri, metadata).await()
+                                val storedRef = uploaded.storage
+                                storedRef.metadata.await()
+                                imageUrl = storedRef.downloadUrl.await().toString()
+                                if (imageUrl.isBlank()) throw Exception("Image uploaded but Firebase did not return a download URL.")
+                            }
                             val productRef=db.collection("inventory").document()
                             db.runTransaction { tx ->
                                 tx.set(productRef,mapOf("name" to productName.trim(),"category" to category.trim(),"description" to description.trim(),"salePrice" to salePrice.toDouble(),"quantity" to (quantity.toIntOrNull()?:0),"imageUrl" to imageUrl,"isPublic" to true,"createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
