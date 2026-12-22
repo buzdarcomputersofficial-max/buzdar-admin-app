@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.tasks.await
 
 private const val ADMIN_UID = "xo2uu4HMFWSIeetnON02Pb2aopY2"
-private const val IMAGEKIT_AUTH_URL = "https://buzdar-admin-app.vercel.app/api/imagekit-auth"
+private const val IMAGEKIT_AUTH_URL = "https://buzdar-imagekit-signer-buzdar-customer-service.vercel.app/api/imagekit-auth"
 
 private suspend fun uploadProductImageToImageKit(
     context: Context,
