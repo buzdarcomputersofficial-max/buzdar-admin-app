@@ -1,9 +1,0 @@
-{
-  "name": "buzdar-imagekit-signer",
-  "private": true,
-  "version": "1.0.0",
-  "type": "module",
-  "dependencies": {
-    "jose": "^5.9.6"
-  }
-}
