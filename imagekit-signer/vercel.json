@@ -1,7 +1,0 @@
-{
-  "functions": {
-    "api/auth.ts": {
-      "maxDuration": 10
-    }
-  }
-}
