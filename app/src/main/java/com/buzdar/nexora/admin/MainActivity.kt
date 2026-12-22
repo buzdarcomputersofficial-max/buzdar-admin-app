@@ -303,14 +303,18 @@ private fun NexoraAdminApp() {
                                     else -> "jpg"
                                 }
                                 val safeName = productName.trim().replace(Regex("[^A-Za-z0-9_-]"), "_").take(50).ifBlank { "product" }
-                                val ref = storage.reference.child("product-images/${java.util.UUID.randomUUID()}_${safeName}.${extension}")
+                                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                                    ?: throw Exception("Selected photo could not be read. Please choose the photo again.")
+                                if (bytes.isEmpty()) throw Exception("Selected photo is empty. Please choose another photo.")
+                                if (bytes.size >= 5 * 1024 * 1024) throw Exception("Photo must be smaller than 5 MB.")
+                                val bucketStorage = FirebaseStorage.getInstance("gs://buzdar-customer-service.firebasestorage.app")
+                                val ref = bucketStorage.reference.child("product-images/${java.util.UUID.randomUUID()}_${safeName}.${extension}")
                                 val metadata = com.google.firebase.storage.StorageMetadata.Builder()
                                     .setContentType(mimeType)
                                     .build()
-                                ref.putFile(uri, metadata).await()
-                                ref.metadata.await()
-                                imageUrl = ref.downloadUrl.await().toString()
-                                if (imageUrl.isBlank()) throw Exception("Image uploaded but Firebase did not return a download URL.")
+                                val upload = ref.putBytes(bytes, metadata).await()
+                                imageUrl = upload.storage.downloadUrl.await().toString()
+                                if (imageUrl.isBlank()) throw Exception("Photo upload finished but Firebase did not return its download URL.")
                             }
                             val productRef=db.collection("inventory").document()
                             db.runTransaction { tx ->
