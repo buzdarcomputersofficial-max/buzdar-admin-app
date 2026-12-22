@@ -310,7 +310,7 @@ private fun NexoraAdminApp() {
                                 val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                                     ?: throw Exception("Selected photo could not be read. Please choose the photo again.")
                                 if (bytes.isEmpty()) throw Exception("Selected photo is empty. Please choose another photo.")
-                                if (bytes.size >= 5 * 1024 * 1024) throw Exception("Photo must be smaller than 5 MB.")
+                                if (bytes.size > 1 * 1024 * 1024) throw Exception("Photo size must be 1 MB or less. Please choose a smaller photo.")
                                 val idToken = auth.currentUser?.getIdToken(false)?.await()?.token
                                     ?: throw Exception("Admin sign-in expired. Please sign in again.")
                                 imageUrl = uploadProductImage(context, uri, safeName, mimeType, bytes, idToken)
