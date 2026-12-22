@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import android.net.Uri
 import android.graphics.BitmapFactory
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NexoraAdminApp() {
+    val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
     val storage = remember { FirebaseStorage.getInstance() }
@@ -293,7 +295,7 @@ private fun NexoraAdminApp() {
                             if(productName.isBlank()||salePrice.toDoubleOrNull()==null) throw Exception("Enter product name and valid sale price.")
                             var imageUrl=""
                             photo?.let { uri ->
-                                val mimeType = contentResolver.getType(uri) ?: "image/jpeg"
+                                val mimeType = context.contentResolver.getType(uri) ?: "image/jpeg"
                                 val extension = when (mimeType.lowercase()) {
                                     "image/png" -> "png"
                                     "image/webp" -> "webp"
