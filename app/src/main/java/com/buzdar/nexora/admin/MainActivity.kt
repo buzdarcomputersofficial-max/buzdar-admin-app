@@ -208,9 +208,9 @@ private fun NexoraAdminApp() {
                     }
                     item {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            listOf("Dashboard","Products","Orders","Repairs","PUBG","UC Rates","History").forEach { t ->
-                                val icon=when(t){"Dashboard"->Icons.Default.Dashboard;"Products"->Icons.Default.Inventory2;"Orders"->Icons.Default.ShoppingCart;"Repairs"->Icons.Default.Build;"PUBG"->Icons.Default.SportsEsports;"UC Rates"->Icons.Default.Payments;else->Icons.Default.History}
-                                FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products"->load("inventory");"Orders"->load("orders");"Repairs"->load("repairRequests");"PUBG"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("History")};else->message=""}},label={Text(t,maxLines=1)},leadingIcon={Icon(icon,null,modifier=Modifier.size(17.dp))},modifier=Modifier.height(42.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF087EB4),selectedLabelColor=Color.White,selectedLeadingIconColor=Color.White))
+                            listOf("Dashboard","Products","All Products","Orders","Repair & Services","PUBG UC","UC Rates","History").forEach { t ->
+                                val icon=when(t){"Dashboard"->Icons.Default.Dashboard;"Products","All Products"->Icons.Default.Inventory2;"Orders"->Icons.Default.ShoppingCart;"Repair & Services"->Icons.Default.Build;"PUBG UC"->Icons.Default.SportsEsports;"UC Rates"->Icons.Default.Payments;else->Icons.Default.History}
+                                FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products","All Products"->load("inventory");"Orders"->load("orders");"Repair & Services"->load("repairRequests");"PUBG UC"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("History")};else->message=""}},label={Text(t,maxLines=1)},leadingIcon={Icon(icon,null,modifier=Modifier.size(17.dp))},modifier=Modifier.height(42.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF087EB4),selectedLabelColor=Color.White,selectedLeadingIconColor=Color.White))
                             }
                         }
                     }
@@ -337,8 +337,8 @@ private fun NexoraAdminApp() {
                             } }
                         }
                     }
-                    if(tab=="Orders"||tab=="Repairs"||tab=="PUBG"||tab=="History"||tab=="Customers"||tab=="Revenue") {
-                        item { Button(onClick={load(when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->"orders"})}){Text("Refresh")} }
+                    if(tab=="Orders"||tab=="Repair & Services"||tab=="PUBG UC"||tab=="History"||tab=="Customers"||tab=="Revenue") {
+                        item { Button(onClick={load(when(tab){"Orders"->"orders";"Repair & Services"->"repairRequests";"PUBG UC"->"pubgRequests";else->"orders"})}){Text("Refresh")} }
                         items(rows) { (id,data) ->
                             val current=data["status"]?.toString() ?: "New"
                             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -348,7 +348,7 @@ private fun NexoraAdminApp() {
                                 Text("Details: ${data["issue"] ?: data["total"] ?: data["ucAmount"] ?: "—"}")
                                 Text("Status: $current")
                                 if(tab!="History") {
-                                val collectionName=when(tab){"Orders"->"orders";"Repairs"->"repairRequests";"PUBG"->"pubgRequests";else->data["_recordType"]?.toString()?.let { when(it){"Repair"->"repairRequests";"PUBG UC"->"pubgRequests";else->"orders"} } ?: "orders"}
+                                val collectionName=when(tab){"Orders"->"orders";"Repair & Services"->"repairRequests";"PUBG UC"->"pubgRequests";else->data["_recordType"]?.toString()?.let { when(it){"Repair"->"repairRequests";"PUBG UC"->"pubgRequests";else->"orders"} } ?: "orders"}
                                 val paymentMethod=data["paymentMethod"]?.toString()?.lowercase().orEmpty()
                                 val paymentStatus=data["paymentStatus"]?.toString().orEmpty()
                                 val needsVerification=(paymentMethod=="easypaisa" || paymentMethod=="jazzcash" || paymentStatus.contains("pending verification",true) || (paymentStatus.contains("pending",true) && data["receiptImage"]!=null))
@@ -378,7 +378,7 @@ private fun NexoraAdminApp() {
                                     }
                                 }
                                 val statuses=when(tab) {
-                                    "Repairs" -> listOf("Pending","Request Confirmed","Diagnosis In Progress","Waiting for Customer Approval","In Progress","Waiting for Parts","Repair Completed","Ready for Pickup","Delivered","Completed","Cancelled")
+                                    "Repair & Services" -> listOf("Pending","Request Confirmed","Diagnosis In Progress","Waiting for Customer Approval","In Progress","Waiting for Parts","Repair Completed","Ready for Pickup","Delivered","Completed","Cancelled")
                                     "PUBG" -> listOf("Pending","Payment Verified","Processing","UC Sent","Completed","Payment Rejected","Cancelled")
                                     else -> listOf("Pending","Order Placed","Order Confirmed","Order Processed","In Progress","Ready to Ship","Shipped","Out for Delivery","Delivered","Completed","Cancelled","Refund Initiated","Refunded")
                                 }
@@ -397,7 +397,7 @@ private fun NexoraAdminApp() {
                                     val update=mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"statusTimeline" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to newStatus,"updatedAt" to System.currentTimeMillis(),"updatedBy" to ADMIN_UID)))
                                     db.collection(collectionName).document(id).update(update).await()
                                     if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
-                                    if(tab=="PUBG") db.collection("publicPubgStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
+                                    if(tab=="PUBG UC") db.collection("publicPubgStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
                                     message="Status updated: $newStatus";load(collectionName)
                                 }catch(e:Exception){message="UPDATE FAILED: ${e.localizedMessage}"} }},enabled=!(needsVerification && !paymentStatus.equals("Verified",true) && newStatus !in listOf("Payment Rejected","Cancelled")),modifier=Modifier.fillMaxWidth()){Text("Save Status")}
                                 }
