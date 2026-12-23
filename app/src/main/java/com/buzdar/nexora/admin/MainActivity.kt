@@ -103,6 +103,7 @@ private fun NexoraAdminApp() {
     var editQuantity by remember { mutableStateOf("") }
     var editPhoto by remember { mutableStateOf<Uri?>(null) }
     val editPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { editPhoto = it }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val predefinedCategories = listOf(
         "Mobile Accessories", "Computer Accessories", "Electronic Accessories",
         "Software & Digital Services", "Keyboards & Mouse", "Networking Products",
@@ -163,11 +164,18 @@ private fun NexoraAdminApp() {
     }
     DisposableEffect(allowed, tab) {
         if (allowed && (tab == "Dashboard" || tab == "Orders")) {
+            var initialSnapshot = true
             val registration = db.collection("orders").addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     dashboardSummary = "Order counts unavailable: ${error.localizedMessage}"
                 } else if (snapshot != null) {
                     val docs = snapshot.documents
+                    if (!initialSnapshot) snapshot.documentChanges.filter { it.type == com.google.firebase.firestore.DocumentChange.Type.ADDED }.forEach { change ->
+                        if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                            showAdminOrderNotification(context, change.document.id, change.document.getString("customerName") ?: change.document.getString("name") ?: "Customer")
+                        }
+                    }
+                    initialSnapshot = false
                     fun normalizedStatus(document: com.google.firebase.firestore.DocumentSnapshot): String =
                         document.get("status")?.toString()?.trim()?.lowercase()
                             ?.replace(Regex("[_-]+"), " ")?.replace(Regex("\\s+"), " ").orEmpty()
@@ -195,7 +203,7 @@ private fun NexoraAdminApp() {
                     item { Text("Admin Secure Login",style=MaterialTheme.typography.headlineSmall) }
                     item { OutlinedTextField(email,{email=it},label={Text("Admin email")},modifier=Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(password,{password=it},label={Text("Password")},modifier=Modifier.fillMaxWidth()) }
-                    item { Button(onClick={scope.launch { try { val result=auth.signInWithEmailAndPassword(email.trim(),password).await();user=result.user;allowed=result.user?.uid==ADMIN_UID;if(!allowed){auth.signOut();message="Access denied: this account is not the authorized admin."}else message="Admin access granted." }catch(e:Exception){message="LOGIN FAILED: ${e.localizedMessage}"} }},modifier=Modifier.fillMaxWidth()){Text("Sign In")} }
+                    item { Button(onClick={scope.launch { try { val result=auth.signInWithEmailAndPassword(email.trim(),password).await();user=result.user;allowed=result.user?.uid==ADMIN_UID;if(!allowed){auth.signOut();message="Access denied: this account is not the authorized admin."}else message="Admin access granted.";if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }catch(e:Exception){message="LOGIN FAILED: ${e.localizedMessage}"} }},modifier=Modifier.fillMaxWidth()){Text("Sign In")} }
                     item { Text("Only the authorized Buzdar Admin account can access this app.") }
                 } else {
                     item {
@@ -457,6 +465,19 @@ private fun NexoraAdminApp() {
             }
         }
     }
+}
+
+private fun showAdminOrderNotification(context: Context, orderId: String, customer: String) {
+    val channelId = "buzdar_admin_orders"
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "New Customer Orders", NotificationManager.IMPORTANCE_HIGH).apply { description = "Alerts for newly received customer orders." })
+    val notification = NotificationCompat.Builder(context, channelId)
+        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle("New BUZDAR NEXORA Order")
+        .setContentText("Order #${orderId.take(8)} • $customer")
+        .setStyle(NotificationCompat.BigTextStyle().bigText("A new customer order has arrived. Order #${orderId.take(8)} • $customer"))
+        .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).build()
+    try { NotificationManagerCompat.from(context).notify(orderId.hashCode(), notification) } catch (_: SecurityException) { }
 }
 
 @Composable
