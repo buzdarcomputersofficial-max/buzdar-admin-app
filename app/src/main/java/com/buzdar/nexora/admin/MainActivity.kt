@@ -435,7 +435,7 @@ private fun NexoraAdminApp() {
                                 }
                                 val statuses=when(tab) {
                                     "Repair & Services" -> listOf("Pending","Request Confirmed","Diagnosis In Progress","Waiting for Customer Approval","In Progress","Waiting for Parts","Repair Completed","Ready for Pickup","Delivered","Completed","Cancelled")
-                                    "PUBG" -> listOf("Pending","Payment Verified","Processing","UC Sent","Completed","Payment Rejected","Cancelled")
+                                    "PUBG UC" -> listOf("Pending","Payment Verified","Processing","UC Sent","Completed","Payment Rejected","Cancelled")
                                     else -> listOf("Pending","Order Placed","Order Confirmed","Order Processed","In Progress","Ready to Ship","Shipped","Out for Delivery","Delivered","Completed","Cancelled","Refund Initiated","Refunded")
                                 }
                                 var newStatus by remember(id) { mutableStateOf(current) }
