@@ -1,6 +1,15 @@
 package com.buzdar.nexora.admin
 
 import android.os.Bundle
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -85,6 +94,15 @@ private fun NexoraAdminApp() {
     var recentOrders by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var rows by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var productName by remember { mutableStateOf("") }
+    var searchProducts by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editCategory by remember { mutableStateOf("") }
+    var editDescription by remember { mutableStateOf("") }
+    var editPrice by remember { mutableStateOf("") }
+    var editQuantity by remember { mutableStateOf("") }
+    var editPhoto by remember { mutableStateOf<Uri?>(null) }
+    val editPhotoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { editPhoto = it }
     val predefinedCategories = listOf(
         "Mobile Accessories", "Computer Accessories", "Electronic Accessories",
         "Software & Digital Services", "Keyboards & Mouse", "Networking Products",
@@ -144,7 +162,7 @@ private fun NexoraAdminApp() {
         }
     }
     DisposableEffect(allowed, tab) {
-        if (allowed && tab == "Dashboard") {
+        if (allowed && (tab == "Dashboard" || tab == "Orders")) {
             val registration = db.collection("orders").addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     dashboardSummary = "Order counts unavailable: ${error.localizedMessage}"
@@ -210,7 +228,7 @@ private fun NexoraAdminApp() {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             listOf("Dashboard","Products","All Products","Orders","Repair & Services","PUBG UC","UC Rates","History").forEach { t ->
                                 val icon=when(t){"Dashboard"->Icons.Default.Dashboard;"Products","All Products"->Icons.Default.Inventory2;"Orders"->Icons.Default.ShoppingCart;"Repair & Services"->Icons.Default.Build;"PUBG UC"->Icons.Default.SportsEsports;"UC Rates"->Icons.Default.Payments;else->Icons.Default.History}
-                                FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products","All Products"->load("inventory");"Orders"->load("orders");"Repair & Services"->load("repairRequests");"PUBG UC"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("History")};else->message=""}},label={Text(t,maxLines=1)},leadingIcon={Icon(icon,null,modifier=Modifier.size(17.dp))},modifier=Modifier.height(42.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF087EB4),selectedLabelColor=Color.White,selectedLeadingIconColor=Color.White))
+                                FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products","All Products"->load("inventory");"Orders"->load("orders");"Repair & Services"->load("repairRequests");"PUBG UC"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("History")};else->message=""}},label={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){Text(t,maxLines=1);if(t=="Orders" && newOrderCount>0) Surface(shape=RoundedCornerShape(20.dp),color=Color(0xFFE53945)){Text(newOrderCount.toString(),Modifier.padding(horizontal=6.dp,vertical=2.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}}},leadingIcon={Icon(icon,null,modifier=Modifier.size(17.dp))},modifier=Modifier.height(42.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF087EB4),selectedLabelColor=Color.White,selectedLeadingIconColor=Color.White))
                             }
                         }
                     }
@@ -270,6 +288,36 @@ private fun NexoraAdminApp() {
                                     Surface(shape=RoundedCornerShape(30.dp),color=Color(0x2235DDAA)) { Text("ONLINE",Modifier.padding(horizontal=9.dp,vertical=5.dp),color=Color(0xFF6FFFD2),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold) }
                                 }
                             }
+                        }
+                    }
+                    if(tab=="All Products") {
+                        item { Text("All Added Products",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold) }
+                        item { OutlinedTextField(searchProducts,{searchProducts=it},label={Text("Search all products")},modifier=Modifier.fillMaxWidth()) }
+                        items(rows.filter { (_,d) -> searchProducts.isBlank() || d["name"]?.toString()?.contains(searchProducts,true)==true || d["category"]?.toString()?.contains(searchProducts,true)==true }) { (id,d) ->
+                            Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF102E42))) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Text(d["name"]?.toString() ?: "Product",color=Color.White,fontWeight=FontWeight.Bold)
+                                Text("PKR ${d["salePrice"] ?: "—"} • Stock ${d["quantity"] ?: "—"} • ${d["category"] ?: "Uncategorised"}",color=Color(0xFFB9D7E4))
+                                OutlinedButton(onClick={editingId=id;editName=d["name"]?.toString().orEmpty();editCategory=d["category"]?.toString().orEmpty();editDescription=d["description"]?.toString().orEmpty();editPrice=d["salePrice"]?.toString().orEmpty();editQuantity=d["quantity"]?.toString().orEmpty();editPhoto=null}) { Text("Edit Product") }
+                            } }
+                        }
+                        if(editingId!=null) {
+                            item { Text("Edit Product Details",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold) }
+                            item { OutlinedTextField(editName,{editName=it},label={Text("Product name")},modifier=Modifier.fillMaxWidth()) }
+                            item { OutlinedTextField(editCategory,{editCategory=it},label={Text("Category")},modifier=Modifier.fillMaxWidth()) }
+                            item { OutlinedTextField(editPrice,{editPrice=it},label={Text("Sale price PKR")},modifier=Modifier.fillMaxWidth()) }
+                            item { OutlinedTextField(editDescription,{editDescription=it},label={Text("Description")},modifier=Modifier.fillMaxWidth(),minLines=2) }
+                            item { OutlinedTextField(editQuantity,{editQuantity=it},label={Text("Stock quantity")},modifier=Modifier.fillMaxWidth()) }
+                            item { OutlinedButton(onClick={editPhotoPicker.launch("image/*")},modifier=Modifier.fillMaxWidth()) { Text(if(editPhoto==null) "Replace product picture (optional)" else "New picture selected") } }
+                            item { Button(onClick={scope.launch { try {
+                                if(user?.uid!=ADMIN_UID) throw Exception("Admin authorization required.")
+                                val id=editingId ?: throw Exception("Select a product.")
+                                val price=editPrice.toDoubleOrNull() ?: throw Exception("Enter a valid sale price.")
+                                val stock=editQuantity.toIntOrNull() ?: throw Exception("Enter a valid stock quantity.")
+                                val updates=mutableMapOf<String,Any>("name" to editName.trim(),"category" to editCategory.trim(),"description" to editDescription.trim(),"salePrice" to price,"quantity" to stock,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
+                                editPhoto?.let { uri -> val mime=context.contentResolver.getType(uri) ?: "image/jpeg";val bytes=context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw Exception("Could not read selected picture.");if(bytes.isEmpty() || bytes.size>1024*1024) throw Exception("Picture must be between 1 byte and 1 MB.");val token=auth.currentUser?.getIdToken(false)?.await()?.token ?: throw Exception("Admin session expired.");val safe=editName.trim().replace(Regex("[^A-Za-z0-9_-]"),"_").take(50).ifBlank{"product"};updates["imageUrl"]=uploadProductImage(context,uri,safe,mime,bytes,token) }
+                                db.collection("inventory").document(id).update(updates).await();message="Product updated successfully.";editingId=null;editPhoto=null;load("inventory")
+                            } catch(e:Exception) { message="PRODUCT UPDATE FAILED: ${e.localizedMessage}" } }},modifier=Modifier.fillMaxWidth()) { Text("Save Product Changes") } }
+                            item { TextButton(onClick={editingId=null;editPhoto=null}) { Text("Cancel") } }
                         }
                     }
                     if(tab=="Products") {
