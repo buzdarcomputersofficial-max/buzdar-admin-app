@@ -242,58 +242,113 @@ private fun NexoraAdminApp() {
                     }
                     if(tab=="Dashboard") {
                         item {
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                                Card(onClick={tab="Orders";load("orders")},modifier=Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0756A8))) {
-                                    Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.ShoppingCart,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Total Orders",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(orderCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF071D36))) {
+                                Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF073B70),Color(0xFF075B91),Color(0xFF06172D)))).padding(20.dp)) {
+                                    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                                            Text("TECH PRO BLUE",color=Color(0xFF55DFFF),fontWeight=FontWeight.Black,style=MaterialTheme.typography.labelLarge)
+                                            Text("Admin Dashboard",color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium)
+                                            Text("Your business at a glance",color=Color(0xFFB9DDF5),style=MaterialTheme.typography.bodyMedium)
+                                            Surface(shape=RoundedCornerShape(30.dp),color=Color(0xFF0B6C83)) { Text("●  LIVE CONTROL CENTER",Modifier.padding(horizontal=11.dp,vertical=6.dp),color=Color(0xFF9DF4FF),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold) }
+                                        }
+                                        Box(Modifier.size(76.dp).background(Brush.linearGradient(listOf(Color(0xFF16C8F5),Color(0xFF1763C5))),RoundedCornerShape(24.dp)),contentAlignment=androidx.compose.ui.Alignment.Center) {
+                                            Icon(Icons.Default.SpaceDashboard,null,tint=Color.White,modifier=Modifier.size(46.dp))
+                                        }
+                                    }
                                 }
-                                Card(onClick={tab="Repairs";load("repairRequests")},modifier=Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF07834C))) {
-                                    Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.Build,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Repair Requests",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(repairCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                            }
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                Text("BUSINESS OVERVIEW",color=Color(0xFF7DDFFF),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelLarge)
+                                Text("REAL-TIME DATA",color=Color(0xFF80AFCB),style=MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                Card(onClick={tab="Orders";load("orders")},modifier=Modifier.weight(1f).height(132.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0B3155))) {
+                                    Column(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.SpaceBetween) {
+                                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.ShoppingBag,null,tint=Color(0xFF54DFFF),modifier=Modifier.size(25.dp));Icon(Icons.Default.ArrowOutward,null,tint=Color(0xFF77BDE5),modifier=Modifier.size(17.dp)) }
+                                        Text("TOTAL ORDERS",color=Color(0xFFA9CBE2),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+                                        Text(orderCount.toString(),color=Color.White,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineLarge)
+                                    }
+                                }
+                                Card(onClick={tab="Repair & Services";load("repairRequests")},modifier=Modifier.weight(1f).height(132.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF103D50))) {
+                                    Column(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.SpaceBetween) {
+                                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Handyman,null,tint=Color(0xFF4FE6D0),modifier=Modifier.size(25.dp));Icon(Icons.Default.ArrowOutward,null,tint=Color(0xFF77CDBF),modifier=Modifier.size(17.dp)) }
+                                        Text("REPAIR REQUESTS",color=Color(0xFFA9DCD5),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+                                        Text(repairCount.toString(),color=Color.White,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineLarge)
+                                    }
                                 }
                             }
                         }
                         item {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                                Card(onClick={tab="Products";load("inventory")},modifier=Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFFB86A08))) {
-                                    Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.Inventory2,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Products",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(productCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
+                                Card(onClick={tab="All Products";load("inventory")},modifier=Modifier.weight(1f).height(132.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF173B68))) {
+                                    Column(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.SpaceBetween) {
+                                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Inventory2,null,tint=Color(0xFF8AB8FF),modifier=Modifier.size(25.dp));Icon(Icons.Default.ArrowOutward,null,tint=Color(0xFF9ABCF0),modifier=Modifier.size(17.dp)) }
+                                        Text("ALL PRODUCTS",color=Color(0xFFB8D0F3),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+                                        Text(productCount.toString(),color=Color.White,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineLarge)
+                                    }
                                 }
-                                Card(onClick={tab="Customers";load("orders")},modifier=Modifier.weight(1f).height(116.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF5735A5))) {
-                                    Column(Modifier.fillMaxSize().padding(13.dp),verticalArrangement=Arrangement.SpaceBetween) { Icon(Icons.Default.People,null,tint=Color.White,modifier=Modifier.size(25.dp));Text("Customers",color=Color.White,style=MaterialTheme.typography.bodyMedium,fontWeight=FontWeight.SemiBold);Text(customerCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.headlineMedium) }
-                                }
-                            }
-                        }
-                        item {
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                                Card(onClick={tab="Orders";load("orders")},modifier=Modifier.weight(1f).height(100.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF8B202B))) {
-                                    Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) { Text("NEW ORDERS",color=Color.White,fontWeight=FontWeight.Bold); Box(Modifier.sizeIn(minWidth=26.dp,minHeight=26.dp).background(Color(0xFFE53945),RoundedCornerShape(50)),contentAlignment=androidx.compose.ui.Alignment.Center) { Text(newOrderCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(horizontal=7.dp,vertical=4.dp)) } }; Spacer(Modifier.height(8.dp)); Text("Recently received orders",color=Color(0xFFFFDDE0),style=MaterialTheme.typography.bodySmall) }
-                                }
-                                Card(onClick={tab="Orders";load("orders")},modifier=Modifier.weight(1f).height(100.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF9B3B20))) {
-                                    Column(Modifier.fillMaxSize().padding(12.dp),verticalArrangement=Arrangement.SpaceBetween) { Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) { Text("PENDING ORDERS",color=Color.White,fontWeight=FontWeight.Bold); Box(Modifier.sizeIn(minWidth=26.dp,minHeight=26.dp).background(Color(0xFFE53945),RoundedCornerShape(50)),contentAlignment=androidx.compose.ui.Alignment.Center) { Text(pendingOrderCount.toString(),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelMedium,modifier=Modifier.padding(horizontal=7.dp,vertical=4.dp)) } }; Spacer(Modifier.height(8.dp)); Text("Awaiting action",color=Color(0xFFFFE5D8),style=MaterialTheme.typography.bodySmall) }
+                                Card(onClick={tab="Customers";load("orders")},modifier=Modifier.weight(1f).height(132.dp),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF26345F))) {
+                                    Column(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.SpaceBetween) {
+                                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Icon(Icons.Default.Groups,null,tint=Color(0xFFC2A8FF),modifier=Modifier.size(25.dp));Icon(Icons.Default.ArrowOutward,null,tint=Color(0xFFC2A8FF),modifier=Modifier.size(17.dp)) }
+                                        Text("CUSTOMERS",color=Color(0xFFD1C5F2),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)
+                                        Text(customerCount.toString(),color=Color.White,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineLarge)
+                                    }
                                 }
                             }
                         }
                         item {
-                            Card(onClick={tab="Revenue";load("orders")},modifier=Modifier.fillMaxWidth().height(88.dp),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF075B61))) {
-                                Row(Modifier.fillMaxSize().padding(16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                                    Text("TOTAL REVENUE",color=Color.White,fontWeight=FontWeight.Bold)
-                                    Text("PKR "+String.format(java.util.Locale.US,"%,.0f",totalRevenue),color=Color.White,fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.titleLarge)
+                            Card(onClick={tab="Orders";load("orders")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF3B172B))) {
+                                Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                                    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        Text("NEW ORDERS",color=Color(0xFFFFA9B7),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelLarge)
+                                        Text("Orders waiting for your review",color=Color(0xFFFFDCE2),style=MaterialTheme.typography.bodySmall)
+                                    }
+                                    Box(Modifier.size(52.dp).background(Color(0xFFD52F59),RoundedCornerShape(18.dp)),contentAlignment=androidx.compose.ui.Alignment.Center) { Text(newOrderCount.toString(),color=Color.White,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineSmall) }
                                 }
                             }
                         }
-                        item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Text("Recent Orders",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold,color=Color(0xFFF2FAFF));TextButton(onClick={tab="Orders";load("orders")}) { Text("View All",color=Color(0xFF38DDF5)) } } }
+                        item {
+                            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF092D48))) {
+                                Column(Modifier.padding(17.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                        Column(verticalArrangement=Arrangement.spacedBy(3.dp)) { Text("REVENUE SUMMARY",color=Color(0xFF83DFFF),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelLarge);Text("Verified payments & COD",color=Color(0xFF9CBED2),style=MaterialTheme.typography.bodySmall) }
+                                        Icon(Icons.Default.TrendingUp,null,tint=Color(0xFF4DE2C1),modifier=Modifier.size(28.dp))
+                                    }
+                                    Text("PKR "+String.format(java.util.Locale.US,"%,.0f",totalRevenue),color=Color.White,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineLarge)
+                                    Box(Modifier.fillMaxWidth().height(7.dp).background(Color(0xFF174B69),RoundedCornerShape(20.dp))) {
+                                        Box(Modifier.fillMaxWidth(0.72f).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFF12B8E8),Color(0xFF39E0C2))),RoundedCornerShape(20.dp)))
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(verticalArrangement=Arrangement.spacedBy(2.dp)) { Text("RECENT ORDERS",color=Color(0xFF7DDFFF),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelLarge);Text("Latest customer activity",color=Color(0xFF9CBED2),style=MaterialTheme.typography.bodySmall) }
+                                TextButton(onClick={tab="Orders";load("orders")}) { Text("VIEW ALL",color=Color(0xFF50DDF5),fontWeight=FontWeight.Bold) }
+                            }
+                        }
                         items(recentOrders) { (id,data) ->
-                            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102E42))) {
-                                Row(Modifier.fillMaxWidth().padding(13.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text("#${id.take(8).uppercase()}",color=Color(0xFF8CEFFF),fontWeight=FontWeight.ExtraBold);Text(data["customerName"]?.toString() ?: data["name"]?.toString() ?: "Customer",color=Color.White);Text("PKR ${data["total"] ?: "—"}",color=Color(0xFFB9D7E4),style=MaterialTheme.typography.bodySmall) }
-                                    Surface(shape=RoundedCornerShape(20.dp),color=Color(0x2235DDAA)) { Text(data["status"]?.toString() ?: "New",Modifier.padding(horizontal=10.dp,vertical=6.dp),color=Color(0xFF6FFFD2),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium) }
+                            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(17.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF102C45))) {
+                                Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                        Text("#${id.take(8).uppercase()}",color=Color(0xFF83E8FF),fontWeight=FontWeight.ExtraBold)
+                                        Text(data["customerName"]?.toString() ?: data["name"]?.toString() ?: "Customer",color=Color.White,fontWeight=FontWeight.SemiBold)
+                                        Text("PKR ${data["total"] ?: "—"}",color=Color(0xFFA9C6D9),style=MaterialTheme.typography.bodySmall)
+                                    }
+                                    Surface(shape=RoundedCornerShape(20.dp),color=Color(0xFF164A51)) { Text(data["status"]?.toString() ?: "New",Modifier.padding(horizontal=10.dp,vertical=6.dp),color=Color(0xFF82F4D4),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall) }
                                 }
                             }
                         }
                         item {
-                            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0D3945))) {
+                            Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF0C3045))) {
                                 Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                                     Icon(Icons.Default.VerifiedUser,null,tint=Color(0xFF43E69A),modifier=Modifier.size(30.dp))
-                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text("System Status",color=Color.White,fontWeight=FontWeight.ExtraBold);Text("Connected to BUZDAR NEXORA Firebase",color=Color(0xFF9CEBDB),style=MaterialTheme.typography.bodySmall) }
-                                    Surface(shape=RoundedCornerShape(30.dp),color=Color(0x2235DDAA)) { Text("ONLINE",Modifier.padding(horizontal=9.dp,vertical=5.dp),color=Color(0xFF6FFFD2),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold) }
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) { Text("SYSTEM STATUS",color=Color.White,fontWeight=FontWeight.ExtraBold);Text("Connected to BUZDAR NEXORA Firebase",color=Color(0xFF9CEBDB),style=MaterialTheme.typography.bodySmall) }
+                                    Surface(shape=RoundedCornerShape(30.dp),color=Color(0xFF164A51)) { Text("ONLINE",Modifier.padding(horizontal=9.dp,vertical=5.dp),color=Color(0xFF6FFFD2),style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold) }
                                 }
                             }
                         }
