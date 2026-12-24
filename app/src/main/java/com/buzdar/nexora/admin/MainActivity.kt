@@ -555,16 +555,16 @@ private fun NexoraAdminApp() {
                                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                                 Button(onClick={scope.launch { try {
                                                     if(user?.uid!=ADMIN_UID) throw Exception("Unauthorized")
-                                                    val approved=mapOf("paymentStatus" to "Verified","paymentVerifiedBy" to ADMIN_UID,"paymentVerifiedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"status" to "Payment Verified","updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
+                                                    val approved=mapOf("paymentStatus" to "Verified","paymentVerifiedBy" to ADMIN_UID,"paymentVerifiedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"status" to "Payment Verified","adminStatusUpdated" to true,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
                                                     db.collection(collectionName).document(id).update(approved).await()
-                                                    if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to "Payment Verified","updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
+                                                    if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to "Payment Verified","adminStatusUpdated" to true,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
                                                     message="Payment verified. Order can now be processed.";load(collectionName)
                                                 }catch(e:Exception){message="PAYMENT APPROVAL FAILED: ${e.localizedMessage}"} }},enabled=paymentStatus!="Verified",modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087F54))){Text("Approve Slip")}
                                                 OutlinedButton(onClick={scope.launch { try {
                                                     if(user?.uid!=ADMIN_UID) throw Exception("Unauthorized")
-                                                    val rejected=mapOf("paymentStatus" to "Rejected","paymentRejectedBy" to ADMIN_UID,"paymentRejectedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"status" to "Payment Rejected","updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
+                                                    val rejected=mapOf("paymentStatus" to "Rejected","paymentRejectedBy" to ADMIN_UID,"paymentRejectedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"status" to "Payment Rejected","adminStatusUpdated" to true,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())
                                                     db.collection(collectionName).document(id).update(rejected).await()
-                                                    if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to "Payment Rejected","updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
+                                                    if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to "Payment Rejected","adminStatusUpdated" to true,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
                                                     message="Payment rejected. Processing remains blocked.";load(collectionName)
                                                 }catch(e:Exception){message="PAYMENT REJECTION FAILED: ${e.localizedMessage}"} }},enabled=paymentStatus!="Rejected",modifier=Modifier.weight(1f)){Text("Reject")}
                                             }
