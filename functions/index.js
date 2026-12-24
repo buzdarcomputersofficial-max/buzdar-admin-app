@@ -30,14 +30,17 @@ exports.notifyNewPubgOrder = onDocumentCreated("pubgRequests/{requestId}", (even
 
 exports.expireFlashDeals = onSchedule("every 15 minutes", async () => {
   const now = Timestamp.now();
-  const expired = await db.collection("inventory")
+  const activeDeals = await db.collection("inventory")
     .where("flashDealActive", "==", true)
-    .where("flashDealEndsAt", "<=", now)
     .limit(400)
     .get();
-  if (expired.empty) return;
+  const expiredDocs = activeDeals.docs.filter((doc) => {
+    const end = doc.get("flashDealEndsAt");
+    return end && typeof end.toMillis === "function" && end.toMillis() <= now.toMillis();
+  });
+  if (expiredDocs.length === 0) return;
   const batch = db.batch();
-  expired.docs.forEach((doc) => batch.update(doc.ref, {
+  expiredDocs.forEach((doc) => batch.update(doc.ref, {
     flashDealActive: false,
     flashDealExpiredAt: now
   }));
