@@ -11,14 +11,13 @@ async function notifyAdmin(event, kind) {
   const snap = event.data;
   if (!snap) return;
   const data = snap.data() || {};
-  const customer = data.customerName || data.name || "Customer";
   await getMessaging().send({
     topic: "admin_orders",
     data: {
       eventId: snap.id,
       kind,
       title: "New BUZDAR NEXORA " + kind,
-      body: kind + " received from " + String(customer).slice(0, 70)
+      body: "A new " + kind.toLowerCase() + " has arrived."
     },
     android: { priority: "high" }
   });
