@@ -93,6 +93,10 @@ private fun NexoraAdminApp() {
     var totalRevenue by remember { mutableStateOf(0.0) }
     var recentOrders by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var rows by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
+    var flashProductId by remember { mutableStateOf("") }
+    var flashDiscount by remember { mutableStateOf("10") }
+    var flashDays by remember { mutableStateOf("1") }
+    var flashProductMenu by remember { mutableStateOf(false) }
     var productName by remember { mutableStateOf("") }
     var searchProducts by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
@@ -123,6 +127,17 @@ private fun NexoraAdminApp() {
 
     fun isHistoryStatus(value: Any?): Boolean = value?.toString()?.trim()?.lowercase() in setOf("completed","done","cancelled","canceled","refunded","payment rejected")
     fun load(collection: String) {
+        if(collection=="Pending Orders") {
+            scope.launch {
+                try {
+                    val names=listOf("orders","repairRequests","pubgRequests")
+                    val all=names.flatMap { name -> db.collection(name).get().await().documents.filter { it.getBoolean("adminStatusUpdated")==true && !isHistoryStatus(it.get("status")) }.map { it.id to (it.data.orEmpty()+("_recordType" to when(name){"orders"->"Order";"repairRequests"->"Repair";else->"PUBG UC"})) } }
+                    rows=all
+                    message=if(rows.isEmpty()) "No pending orders, repairs or UC requests." else ""
+                } catch(e:Exception) { message="PENDING LOAD FAILED: "+e.localizedMessage }
+            }
+            return
+        }
         if(collection=="History") {
             scope.launch {
                 try {
@@ -139,7 +154,7 @@ private fun NexoraAdminApp() {
             return
         }
         db.collection(collection).get().addOnSuccessListener { snap ->
-            rows = snap.documents.map { it.id to it.data.orEmpty() }.filter { !isHistoryStatus(it.second["status"]) }
+            rows = snap.documents.map { it.id to it.data.orEmpty() }.filter { !isHistoryStatus(it.second["status"]) && it.second["adminStatusUpdated"] != true }
             if (collection == "inventory") {
                 val savedCategories = snap.documents.mapNotNull { it.getString("category") }
                     .map { it.trim() }.filter { it.isNotBlank() }
@@ -235,8 +250,8 @@ private fun NexoraAdminApp() {
                     item {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                             listOf("Dashboard","Products","All Products","Orders","Pending Orders","Repair & Services","PUBG UC","Flash Deals","UC Rates","History").forEach { t ->
-                                val icon=when(t){"Dashboard"->Icons.Default.Dashboard;"Products","All Products"->Icons.Default.Inventory2;"Orders"->Icons.Default.ShoppingCart;"Repair & Services"->Icons.Default.Build;"PUBG UC"->Icons.Default.SportsEsports;"UC Rates"->Icons.Default.Payments;else->Icons.Default.History}
-                                FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products","All Products"->load("inventory");"Orders"->load("orders");"Repair & Services"->load("repairRequests");"PUBG UC"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("History")};else->message=""}},label={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){Text(t,maxLines=1);if(t=="Orders" && newOrderCount>0) Surface(shape=RoundedCornerShape(20.dp),color=Color(0xFFE53945)){Text(newOrderCount.toString(),Modifier.padding(horizontal=6.dp,vertical=2.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}}},leadingIcon={Icon(icon,null,modifier=Modifier.size(17.dp))},modifier=Modifier.height(42.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF087EB4),selectedLabelColor=Color.White,selectedLeadingIconColor=Color.White))
+                                val icon=when(t){"Dashboard"->Icons.Default.Dashboard;"Products","All Products"->Icons.Default.Inventory2;"Orders","Pending Orders"->Icons.Default.ShoppingCart;"Repair & Services"->Icons.Default.Build;"PUBG UC"->Icons.Default.SportsEsports;"Flash Deals"->Icons.Default.LocalOffer;"UC Rates"->Icons.Default.Payments;else->Icons.Default.History}
+                                FilterChip(selected=tab==t,onClick={tab=t;when(t){"Products","All Products","Flash Deals"->load("inventory");"Orders"->load("orders");"Pending Orders"->load("Pending Orders");"Repair & Services"->load("repairRequests");"PUBG UC"->load("pubgRequests");"UC Rates"->load("pubgPackages");"History"->{load("History")};else->message=""}},label={Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){Text(t,maxLines=1);if(t=="Orders" && newOrderCount>0) Surface(shape=RoundedCornerShape(20.dp),color=Color(0xFFE53945)){Text(newOrderCount.toString(),Modifier.padding(horizontal=6.dp,vertical=2.dp),color=Color.White,style=MaterialTheme.typography.labelSmall,fontWeight=FontWeight.Bold)}}},leadingIcon={Icon(icon,null,modifier=Modifier.size(17.dp))},modifier=Modifier.height(42.dp),colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF087EB4),selectedLabelColor=Color.White,selectedLeadingIconColor=Color.White))
                             }
                         }
                     }
@@ -308,6 +323,14 @@ private fun NexoraAdminApp() {
                                         Text("Orders waiting for your review",color=Color(0xFFFFDCE2),style=MaterialTheme.typography.bodySmall)
                                     }
                                     Box(Modifier.size(52.dp).background(Color(0xFFD52F59),RoundedCornerShape(18.dp)),contentAlignment=androidx.compose.ui.Alignment.Center) { Text(newOrderCount.toString(),color=Color.White,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineSmall) }
+                                }
+                            }
+                        }
+                        item {
+                            Card(onClick={tab="Pending Orders";load("Pending Orders")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=Color(0xFF123A43))) {
+                                Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                                    Column { Text("PENDING ORDERS",color=Color(0xFF8AF4E5),fontWeight=FontWeight.ExtraBold);Text("Orders, repairs and UC in progress",color=Color(0xFFCBF7F1),style=MaterialTheme.typography.bodySmall) }
+                                    Box(Modifier.size(52.dp).background(Color(0xFF087F83),RoundedCornerShape(18.dp)),contentAlignment=androidx.compose.ui.Alignment.Center) { Text(pendingOrderCount.toString(),color=Color.White,fontWeight=FontWeight.Black,style=MaterialTheme.typography.headlineSmall) }
                                 }
                             }
                         }
@@ -435,6 +458,43 @@ private fun NexoraAdminApp() {
                             message="Product saved.";productName="";description="";salePrice="";purchasePrice="";quantity="0";photo=null;load("inventory")
                         }catch(e:Exception){message="SAVE FAILED: ${e.localizedMessage}"} }},modifier=Modifier.fillMaxWidth()){Text("Save Product")} }
                     }
+                    if(tab=="Flash Deals") {
+                        item { Text("FLASH DEAL CONTROL",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.ExtraBold) }
+                        item {
+                            Box(Modifier.fillMaxWidth()) {
+                                OutlinedButton(onClick={flashProductMenu=true},modifier=Modifier.fillMaxWidth()) {
+                                    Text(rows.firstOrNull { it.first==flashProductId }?.second?.get("name")?.toString() ?: "Choose product",modifier=Modifier.weight(1f))
+                                    Icon(Icons.Default.ArrowDropDown,null)
+                                }
+                                DropdownMenu(expanded=flashProductMenu,onDismissRequest={flashProductMenu=false}) {
+                                    rows.filter { it.second["name"] is String }.forEach { (pid,pdata) -> DropdownMenuItem(text={Text(pdata["name"].toString())},onClick={flashProductId=pid;flashProductMenu=false}) }
+                                }
+                            }
+                        }
+                        item { OutlinedTextField(flashDiscount,{flashDiscount=it.filter(Char::isDigit)},label={Text("Discount percentage")},modifier=Modifier.fillMaxWidth()) }
+                        item { OutlinedTextField(flashDays,{flashDays=it.filter(Char::isDigit)},label={Text("Duration in days")},modifier=Modifier.fillMaxWidth()) }
+                        item { Button(onClick={scope.launch { try {
+                            if(user?.uid!=ADMIN_UID) throw Exception("Admin authorization required")
+                            val pid=flashProductId.ifBlank { throw Exception("Choose a product") }
+                            val p=rows.firstOrNull { it.first==pid }?.second ?: throw Exception("Product not found; refresh inventory")
+                            val pct=flashDiscount.toIntOrNull() ?: throw Exception("Enter discount percentage")
+                            val days=flashDays.toIntOrNull() ?: throw Exception("Enter duration")
+                            if(pct !in 1..90 || days !in 1..365) throw Exception("Discount 1-90%, duration 1-365 days")
+                            val price=(p["salePrice"] as? Number)?.toDouble() ?: throw Exception("Product sale price missing")
+                            val end=System.currentTimeMillis()+days.toLong()*86400000L
+                            db.collection("inventory").document(pid).update(mapOf("flashDealActive" to true,"flashDealDiscountPercent" to pct,"flashDealOriginalPrice" to price,"flashDealPrice" to price*(100-pct)/100.0,"flashDealStartsAt" to com.google.firebase.Timestamp.now(),"flashDealEndsAt" to com.google.firebase.Timestamp(java.util.Date(end)),"flashDealUpdatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())).await()
+                            message="Flash deal activated for "+days+" day(s)."
+                        } catch(e:Exception) { message="FLASH DEAL ERROR: "+e.localizedMessage } }},modifier=Modifier.fillMaxWidth()) { Text("Activate Flash Deal") } }
+                        items(rows.filter { it.second["flashDealActive"]==true }) { (pid,pdata) ->
+                            val expires=(pdata["flashDealEndsAt"] as? com.google.firebase.Timestamp)?.toDate()?.time ?: 0L
+                            val expired=expires>0L && expires<=System.currentTimeMillis()
+                            Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                Text(pdata["name"]?.toString() ?: pid,fontWeight=FontWeight.Bold)
+                                Text((pdata["flashDealDiscountPercent"] ?: 0).toString()+"% off • "+if(expired) "Expired" else "Active until "+java.text.DateFormat.getDateTimeInstance().format(java.util.Date(expires)))
+                                OutlinedButton(onClick={scope.launch { try { db.collection("inventory").document(pid).update(mapOf("flashDealActive" to false,"flashDealRemovedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp())).await();message="Flash deal removed";load("inventory") }catch(e:Exception){message="REMOVE FAILED: "+e.localizedMessage} }}) { Text("Remove deal") }
+                            } }
+                        }
+                    }
                     if(tab=="UC Rates") {
                         item { Text("Manage PUBG UC Prices",style=MaterialTheme.typography.titleLarge) }
                         items(rows) { (id,data) ->
@@ -448,8 +508,8 @@ private fun NexoraAdminApp() {
                             } }
                         }
                     }
-                    if(tab=="Orders"||tab=="Repair & Services"||tab=="PUBG UC"||tab=="History"||tab=="Customers"||tab=="Revenue") {
-                        item { Button(onClick={load(when(tab){"Orders"->"orders";"Repair & Services"->"repairRequests";"PUBG UC"->"pubgRequests";else->"orders"})}){Text("Refresh")} }
+                    if(tab=="Orders"||tab=="Pending Orders"||tab=="Repair & Services"||tab=="PUBG UC"||tab=="History"||tab=="Customers"||tab=="Revenue") {
+                        item { Button(onClick={load(when(tab){"Orders"->"orders";"Pending Orders"->"Pending Orders";"Repair & Services"->"repairRequests";"PUBG UC"->"pubgRequests";"History"->"History";else->"orders"})}){Text("Refresh")} }
                         items(rows) { (id,data) ->
                             val current=data["status"]?.toString() ?: "New"
                             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -488,9 +548,9 @@ private fun NexoraAdminApp() {
                                         }
                                     }
                                 }
-                                val statuses=when(tab) {
-                                    "Repair & Services" -> listOf("Pending","Request Confirmed","Diagnosis In Progress","Waiting for Customer Approval","In Progress","Waiting for Parts","Repair Completed","Ready for Pickup","Delivered","Completed","Cancelled")
-                                    "PUBG UC" -> listOf("Pending","Payment Verified","Processing","UC Sent","Completed","Payment Rejected","Cancelled")
+                                val statuses=when(collectionName) {
+                                    "repairRequests" -> listOf("Pending","Request Confirmed","Diagnosis In Progress","Waiting for Customer Approval","In Progress","Waiting for Parts","Repair Completed","Ready for Pickup","Delivered","Completed","Cancelled")
+                                    "pubgRequests" -> listOf("Pending","Payment Verified","Processing","UC Sent","Completed","Payment Rejected","Cancelled")
                                     else -> listOf("Pending","Order Placed","Order Confirmed","Order Processed","In Progress","Ready to Ship","Shipped","Out for Delivery","Delivered","Completed","Cancelled","Refund Initiated","Refunded")
                                 }
                                 var newStatus by remember(id) { mutableStateOf(current) }
@@ -505,11 +565,11 @@ private fun NexoraAdminApp() {
                                     if(user?.uid!=ADMIN_UID) throw Exception("Unauthorized")
                                     val verified=paymentStatus.equals("Verified",true) || paymentMethod=="cod" || paymentStatus.equals("Cash on Delivery",true) || (paymentStatus.isBlank() && data["receiptImage"]==null)
                                     if(needsVerification && !verified && newStatus !in listOf("Payment Rejected","Cancelled")) throw Exception("Approve the uploaded payment slip before processing.")
-                                    val update=mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"statusTimeline" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to newStatus,"updatedAt" to System.currentTimeMillis(),"updatedBy" to ADMIN_UID)))
+                                    val update=mapOf("status" to newStatus,"adminStatusUpdated" to true,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp(),"statusTimeline" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to newStatus,"updatedAt" to System.currentTimeMillis(),"updatedBy" to ADMIN_UID)))
                                     db.collection(collectionName).document(id).update(update).await()
-                                    if(tab=="Orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
-                                    if(tab=="Repair & Services") db.collection("publicRepairStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
-                                    if(tab=="PUBG UC") db.collection("publicPubgStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
+                                    if(collectionName=="orders") db.collection("publicOrderStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
+                                    if(collectionName=="repairRequests") db.collection("publicRepairStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
+                                    if(collectionName=="pubgRequests") db.collection("publicPubgStatus").document(id).set(mapOf("status" to newStatus,"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()),com.google.firebase.firestore.SetOptions.merge()).await()
                                     message="Status updated: $newStatus";load(collectionName)
                                 }catch(e:Exception){message="UPDATE FAILED: ${e.localizedMessage}"} }},enabled=!(needsVerification && !paymentStatus.equals("Verified",true) && newStatus !in listOf("Payment Rejected","Cancelled")),modifier=Modifier.fillMaxWidth()){Text("Save Status")}
                                 }
