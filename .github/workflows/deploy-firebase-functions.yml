@@ -1,0 +1,22 @@
+name: Deploy BUZDAR NEXORA Firebase Functions
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+      - name: Install function dependencies
+        working-directory: functions
+        run: npm install
+      - name: Deploy Admin push notifications and Flash Deal expiry
+        run: firebase deploy --only functions --project buzdar-customer-service --non-interactive
