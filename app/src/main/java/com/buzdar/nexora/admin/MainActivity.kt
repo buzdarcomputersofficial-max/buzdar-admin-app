@@ -179,38 +179,49 @@ private fun NexoraAdminApp() {
             } catch (e: Exception) { dashboardSummary = "Dashboard totals unavailable: ${e.localizedMessage}" }
         }
     }
-    DisposableEffect(allowed, tab) {
-        if (allowed && (tab == "Dashboard" || tab == "Orders")) {
-            var initialSnapshot = true
-            val registration = db.collection("orders").addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    dashboardSummary = "Order counts unavailable: ${error.localizedMessage}"
-                } else if (snapshot != null) {
-                    val docs = snapshot.documents
-                    if (!initialSnapshot) snapshot.documentChanges.filter { it.type == com.google.firebase.firestore.DocumentChange.Type.ADDED }.forEach { change ->
-                        if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-                            showAdminOrderNotification(context, change.document.id, change.document.getString("customerName") ?: change.document.getString("name") ?: "Customer")
+    DisposableEffect(allowed) {
+        if (allowed) {
+            val registrations = listOf("orders", "repairRequests", "pubgRequests").map { collection ->
+                var initialSnapshot = true
+                db.collection(collection).addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        dashboardSummary = "Live request updates unavailable: " + error.localizedMessage
+                    } else if (snapshot != null) {
+                        val docs = snapshot.documents
+                        if (!initialSnapshot) {
+                            snapshot.documentChanges.filter { it.type == com.google.firebase.firestore.DocumentChange.Type.ADDED }.forEach { change ->
+                                if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                                    val customer = change.document.getString("customerName") ?: change.document.getString("name") ?: "Customer"
+                                    val kind = when(collection) { "repairRequests" -> "Repair Request"; "pubgRequests" -> "PUBG UC Order"; else -> "Product Order" }
+                                    showAdminOrderNotification(context, change.document.id, customer, kind)
+                                }
+                            }
                         }
+                        initialSnapshot = false
+                        val active = docs.filter { !isHistoryStatus(it.get("status")) }
+                        val newCount = active.count { document ->
+                            val status = document.get("status")?.toString()?.trim()?.lowercase()?.replace(Regex("[_-]+"), " ")?.replace(Regex("\\s+"), " ").orEmpty()
+                            document.getBoolean("adminStatusUpdated") != true && status in setOf("new", "order placed", "order received", "pending", "pending admin approval")
+                        }
+                        val pendingCount = active.count { it.getBoolean("adminStatusUpdated") == true }
+                        if (collection == "orders") {
+                            orderCount = active.size
+                            customerCount = docs.mapNotNull { it.getString("customerUid") }.distinct().size
+                            totalRevenue = docs.filter {
+                                it.getString("paymentStatus")?.equals("Verified", true) == true ||
+                                it.getString("paymentMethod")?.equals("cod", true) == true ||
+                                it.getString("paymentStatus")?.equals("Cash on Delivery", true) == true
+                            }.sumOf { (it.get("total") as? Number)?.toDouble() ?: (it.get("totalAmount") as? Number)?.toDouble() ?: 0.0 }
+                            recentOrders = active.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: 0L }.take(3).map { it.id to it.data.orEmpty() }
+                        }
+                        if (collection == "orders") newOrderCount = newCount
+                        else newOrderCount += 0
+                        if (collection == "orders") pendingOrderCount = pendingCount
+                        dashboardSummary = "Live order, repair and PUBG UC alerts connected."
                     }
-                    initialSnapshot = false
-                    fun normalizedStatus(document: com.google.firebase.firestore.DocumentSnapshot): String =
-                        document.get("status")?.toString()?.trim()?.lowercase()
-                            ?.replace(Regex("[_-]+"), " ")?.replace(Regex("\\s+"), " ").orEmpty()
-                    val active = docs.filter { !isHistoryStatus(it.get("status")) }
-                    orderCount = active.size
-                    customerCount = docs.mapNotNull { it.getString("customerUid") }.distinct().size
-                    newOrderCount = active.count { normalizedStatus(it) in setOf("new", "order placed") }
-                    pendingOrderCount = active.count { normalizedStatus(it) == "pending" }
-                    totalRevenue = docs.filter {
-                        it.getString("paymentStatus")?.equals("Verified", true) == true ||
-                        it.getString("paymentMethod")?.equals("cod", true) == true ||
-                        it.getString("paymentStatus")?.equals("Cash on Delivery", true) == true
-                    }.sumOf { (it.get("total") as? Number)?.toDouble() ?: (it.get("totalAmount") as? Number)?.toDouble() ?: 0.0 }
-                    recentOrders = active.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: 0L }
-                        .take(3).map { it.id to it.data.orEmpty() }
                 }
             }
-            onDispose { registration.remove() }
+            onDispose { registrations.forEach { it.remove() } }
         } else onDispose { }
     }
     MaterialTheme(colorScheme = darkColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF22D3EE), secondary = androidx.compose.ui.graphics.Color(0xFF06B6D4), tertiary = androidx.compose.ui.graphics.Color(0xFF67E8F9), background = androidx.compose.ui.graphics.Color(0xFF071722), surface = androidx.compose.ui.graphics.Color(0xFF102A38))) {
@@ -585,15 +596,15 @@ private fun NexoraAdminApp() {
     }
 }
 
-private fun showAdminOrderNotification(context: Context, orderId: String, customer: String) {
+private fun showAdminOrderNotification(context: Context, orderId: String, customer: String, kind: String = "Order") {
     val channelId = "buzdar_admin_orders"
     val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) manager.createNotificationChannel(NotificationChannel(channelId, "New Customer Orders", NotificationManager.IMPORTANCE_HIGH).apply { description = "Alerts for newly received customer orders." })
     val notification = NotificationCompat.Builder(context, channelId)
         .setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle("New BUZDAR NEXORA Order")
-        .setContentText("Order #${orderId.take(8)} • $customer")
-        .setStyle(NotificationCompat.BigTextStyle().bigText("A new customer order has arrived. Order #${orderId.take(8)} • $customer"))
+        .setContentTitle("New BUZDAR NEXORA " + kind)
+        .setContentText(kind + " #" + orderId.take(8) + " • " + customer)
+        .setStyle(NotificationCompat.BigTextStyle().bigText("A new customer request has arrived. " + kind + " #" + orderId.take(8) + " • " + customer))
         .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).build()
     try { NotificationManagerCompat.from(context).notify(orderId.hashCode(), notification) } catch (_: SecurityException) { }
 }
