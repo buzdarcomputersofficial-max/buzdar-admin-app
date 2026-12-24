@@ -57,6 +57,7 @@ private fun initFirebase(activity: ComponentActivity) {
             .setApiKey(("AIzaSyDq_YkWpKOtqiazUSqd" + "OXVSgKXLiCszacA"))
             .setApplicationId("1:395641776954:web:50872160939e777fcb7e03")
             .setProjectId("buzdar-customer-service")
+            .setGcmSenderId("395641776954")
             .setStorageBucket("buzdar-customer-service.firebasestorage.app")
             .build()
         FirebaseApp.initializeApp(activity, options)
