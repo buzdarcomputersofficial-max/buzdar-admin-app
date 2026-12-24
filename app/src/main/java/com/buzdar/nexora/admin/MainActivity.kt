@@ -92,6 +92,12 @@ private fun NexoraAdminApp() {
     var customerCount by remember { mutableIntStateOf(0) }
     var newOrderCount by remember { mutableIntStateOf(0) }
     var pendingOrderCount by remember { mutableIntStateOf(0) }
+    var orderNewCount by remember { mutableIntStateOf(0) }
+    var repairNewCount by remember { mutableIntStateOf(0) }
+    var pubgNewCount by remember { mutableIntStateOf(0) }
+    var orderPendingCount by remember { mutableIntStateOf(0) }
+    var repairPendingCount by remember { mutableIntStateOf(0) }
+    var pubgPendingCount by remember { mutableIntStateOf(0) }
     var totalRevenue by remember { mutableStateOf(0.0) }
     var recentOrders by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
     var rows by remember { mutableStateOf(listOf<Pair<String,Map<String,Any>>>()) }
@@ -214,9 +220,13 @@ private fun NexoraAdminApp() {
                             }.sumOf { (it.get("total") as? Number)?.toDouble() ?: (it.get("totalAmount") as? Number)?.toDouble() ?: 0.0 }
                             recentOrders = active.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: 0L }.take(3).map { it.id to it.data.orEmpty() }
                         }
-                        if (collection == "orders") newOrderCount = newCount
-                        else newOrderCount += 0
-                        if (collection == "orders") pendingOrderCount = pendingCount
+                        when(collection) {
+                            "orders" -> { orderNewCount = newCount; orderPendingCount = pendingCount }
+                            "repairRequests" -> { repairNewCount = newCount; repairPendingCount = pendingCount }
+                            "pubgRequests" -> { pubgNewCount = newCount; pubgPendingCount = pendingCount }
+                        }
+                        newOrderCount = orderNewCount + repairNewCount + pubgNewCount
+                        pendingOrderCount = orderPendingCount + repairPendingCount + pubgPendingCount
                         dashboardSummary = "Live order, repair and PUBG UC alerts connected."
                     }
                 }
