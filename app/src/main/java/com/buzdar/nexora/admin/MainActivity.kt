@@ -712,3 +712,5 @@ private suspend fun uploadProductImage(
     if (imageUrl.isBlank()) throw Exception("ImageKit uploaded the photo but returned no image URL.")
     imageUrl
 }
+
+// Native Admin build trigger: include the Pending Orders and Flash Deals feature branch in the APK.
