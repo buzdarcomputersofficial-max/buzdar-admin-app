@@ -40,6 +40,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -66,6 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initFirebase(this)
+        if (FirebaseAuth.getInstance().currentUser?.uid == ADMIN_UID) FirebaseMessaging.getInstance().subscribeToTopic("admin_orders")
         setContent { NexoraAdminApp() }
     }
 }
@@ -218,7 +220,7 @@ private fun NexoraAdminApp() {
                     item { Text("Admin Secure Login",style=MaterialTheme.typography.headlineSmall) }
                     item { OutlinedTextField(email,{email=it},label={Text("Admin email")},modifier=Modifier.fillMaxWidth()) }
                     item { OutlinedTextField(password,{password=it},label={Text("Password")},modifier=Modifier.fillMaxWidth()) }
-                    item { Button(onClick={scope.launch { try { val result=auth.signInWithEmailAndPassword(email.trim(),password).await();user=result.user;allowed=result.user?.uid==ADMIN_UID;if(!allowed){auth.signOut();message="Access denied: this account is not the authorized admin."}else message="Admin access granted.";if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }catch(e:Exception){message="LOGIN FAILED: ${e.localizedMessage}"} }},modifier=Modifier.fillMaxWidth()){Text("Sign In")} }
+                    item { Button(onClick={scope.launch { try { val result=auth.signInWithEmailAndPassword(email.trim(),password).await();user=result.user;allowed=result.user?.uid==ADMIN_UID;if(!allowed){auth.signOut();message="Access denied: this account is not the authorized admin."}else {message="Admin access granted.";FirebaseMessaging.getInstance().subscribeToTopic("admin_orders")} ;if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(context,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }catch(e:Exception){message="LOGIN FAILED: ${e.localizedMessage}"} }},modifier=Modifier.fillMaxWidth()){Text("Sign In")} }
                     item { Text("Only the authorized Buzdar Admin account can access this app.") }
                 } else {
                     item {
