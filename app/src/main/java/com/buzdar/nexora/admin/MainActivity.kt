@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 private const val ADMIN_UID = "xo2uu4HMFWSIeetnON02Pb2aopY2"
+private fun newProductCode(): String = "BNX-" + UUID.randomUUID().toString().replace("-", "").take(10).uppercase()
 private fun initFirebase(activity: ComponentActivity) {
     if (FirebaseApp.getApps(activity).isEmpty()) {
         val options = FirebaseOptions.Builder()
@@ -163,7 +164,15 @@ private fun NexoraAdminApp() {
             return
         }
         db.collection(collection).get().addOnSuccessListener { snap ->
-            rows = snap.documents.map { it.id to it.data.orEmpty() }.filter { !isHistoryStatus(it.second["status"]) && it.second["adminStatusUpdated"] != true }
+            val loadedRows = snap.documents.map { doc ->
+                val data = doc.data.orEmpty()
+                if (collection == "inventory" && data["productCode"]?.toString().isNullOrBlank()) {
+                    val generatedCode = newProductCode()
+                    doc.reference.update("productCode", generatedCode)
+                    doc.id to (data + ("productCode" to generatedCode))
+                } else doc.id to data
+            }
+            rows = loadedRows.filter { !isHistoryStatus(it.second["status"]) && it.second["adminStatusUpdated"] != true }
             if (collection == "inventory") {
                 val savedCategories = snap.documents.mapNotNull { it.getString("category") }
                     .map { it.trim() }.filter { it.isNotBlank() }
@@ -404,11 +413,18 @@ private fun NexoraAdminApp() {
                         item { Text("All Added Products",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold) }
                         item { OutlinedTextField(searchProducts,{searchProducts=it},label={Text("Search all products")},modifier=Modifier.fillMaxWidth()) }
                         items(rows.filter { (_,d) -> searchProducts.isBlank() || d["name"]?.toString()?.contains(searchProducts,true)==true || d["category"]?.toString()?.contains(searchProducts,true)==true }) { (id,d) ->
-                            Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF102E42))) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                Text(d["name"]?.toString() ?: "Product",color=Color.White,fontWeight=FontWeight.Bold)
-                                Text("PKR ${d["salePrice"] ?: "—"} • Stock ${d["quantity"] ?: "—"} • ${d["category"] ?: "Uncategorised"}",color=Color(0xFFB9D7E4))
-                                OutlinedButton(onClick={editingId=id;editName=d["name"]?.toString().orEmpty();editCategory=d["category"]?.toString().orEmpty();editDescription=d["description"]?.toString().orEmpty();editPrice=d["salePrice"]?.toString().orEmpty();editQuantity=d["quantity"]?.toString().orEmpty();editPhoto=null}) { Text("Edit Product") }
-                            } }
+                            Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFF102E42))) {
+                                Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                    AdminProductImage(d["imageUrl"]?.toString().orEmpty(),Modifier.size(92.dp))
+                                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                                        Text(d["name"]?.toString() ?: "Product",color=Color.White,fontWeight=FontWeight.Bold)
+                                        Text("Code: ${d["productCode"] ?: "Assigning…"}",color=Color(0xFF55DFF4),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
+                                        Text("PKR ${d["salePrice"] ?: "—"} • Stock ${d["quantity"] ?: "—"}",color=Color(0xFFB9D7E4),style=MaterialTheme.typography.bodySmall)
+                                        Text(d["category"]?.toString() ?: "Uncategorised",color=Color(0xFF9CBED2),style=MaterialTheme.typography.bodySmall)
+                                        OutlinedButton(onClick={editingId=id;editName=d["name"]?.toString().orEmpty();editCategory=d["category"]?.toString().orEmpty();editDescription=d["description"]?.toString().orEmpty();editPrice=d["salePrice"]?.toString().orEmpty();editQuantity=d["quantity"]?.toString().orEmpty();editPhoto=null}) { Text("Edit Product") }
+                                    }
+                                }
+                            }
                         }
                         if(editingId!=null) {
                             item { Text("Edit Product Details",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold) }
@@ -476,7 +492,7 @@ private fun NexoraAdminApp() {
                             }
                             val productRef=db.collection("inventory").document()
                             db.runTransaction { tx ->
-                                tx.set(productRef,mapOf("name" to productName.trim(),"category" to category.trim(),"description" to description.trim(),"salePrice" to salePrice.toDouble(),"quantity" to (quantity.toIntOrNull()?:0),"imageUrl" to imageUrl,"isPublic" to true,"createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
+                                tx.set(productRef,mapOf("name" to productName.trim(),"productCode" to newProductCode(),"category" to category.trim(),"description" to description.trim(),"salePrice" to salePrice.toDouble(),"quantity" to (quantity.toIntOrNull()?:0),"imageUrl" to imageUrl,"isPublic" to true,"createdAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
                                 tx.set(db.collection("inventoryPrivate").document(productRef.id),mapOf("purchasePrice" to (purchasePrice.toDoubleOrNull()?:0.0),"updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()))
                             }.await()
                             message="Product saved.";productName="";description="";salePrice="";purchasePrice="";quantity="0";photo=null;load("inventory")
@@ -536,11 +552,45 @@ private fun NexoraAdminApp() {
                         item { Button(onClick={load(when(tab){"Orders"->"orders";"Pending Orders"->"Pending Orders";"Repair & Services"->"repairRequests";"PUBG UC"->"pubgRequests";"History"->"History";else->"orders"})}){Text("Refresh")} }
                         items(rows) { (id,data) ->
                             val current=data["status"]?.toString() ?: "New"
+                            val orderLineItems = remember(id) { mutableStateOf(listOf<Map<String,Any>>()) }
+                            LaunchedEffect(id) {
+                                if (tab == "Orders" || data["_recordType"] == "Order") {
+                                    try {
+                                        val rawItems = listOf("items","cartItems","products","orderItems").firstNotNullOfOrNull { key -> data[key] as? List<*> }.orEmpty()
+                                        val resolved = rawItems.mapNotNull { raw ->
+                                            val item = (raw as? Map<*,*>)?.entries?.associate { it.key.toString() to it.value }.orEmpty()
+                                            if (item.isEmpty()) return@mapNotNull null
+                                            val productId = (item["productId"] ?: item["inventoryId"] ?: item["id"])?.toString().orEmpty()
+                                            val productName = (item["productName"] ?: item["name"] ?: item["title"])?.toString().orEmpty()
+                                            val productData = if (productId.isNotBlank()) {
+                                                db.collection("inventory").document(productId).get().await().data.orEmpty()
+                                            } else if (productName.isNotBlank()) {
+                                                db.collection("inventory").whereEqualTo("name", productName).limit(1).get().await().documents.firstOrNull()?.data.orEmpty()
+                                            } else emptyMap()
+                                            productData + item
+                                        }
+                                        orderLineItems.value = resolved
+                                    } catch (_: Exception) { orderLineItems.value = emptyList() }
+                                }
+                            }
                             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                 Text("${data["_recordType"] ?: tab.dropLast(1)}: $id",style=MaterialTheme.typography.titleSmall)
                                 Text("Customer: ${data["customerName"] ?: data["name"] ?: "—"}")
                                 Text("Phone: ${data["phone"] ?: "—"}")
                                 Text("Details: ${data["issue"] ?: data["total"] ?: data["ucAmount"] ?: "—"}")
+                                if ((tab == "Orders" || data["_recordType"] == "Order") && orderLineItems.value.isNotEmpty()) {
+                                    Text("ORDERED PRODUCTS",color=Color(0xFF55DFF4),fontWeight=FontWeight.ExtraBold,style=MaterialTheme.typography.labelMedium)
+                                    orderLineItems.value.forEach { product ->
+                                        Row(Modifier.fillMaxWidth().background(Color(0xFF102E42),RoundedCornerShape(12.dp)).padding(8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                            AdminProductImage(product["imageUrl"]?.toString().orEmpty(),Modifier.size(68.dp))
+                                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+                                                Text((product["name"] ?: product["productName"] ?: product["title"] ?: "Product").toString(),color=Color.White,fontWeight=FontWeight.Bold)
+                                                Text("Product Code: ${product["productCode"] ?: "Not found"}",color=Color(0xFF55DFF4),fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelSmall)
+                                                Text("Qty: ${product["quantity"] ?: product["qty"] ?: "—"}",color=Color(0xFFB9D7E4),style=MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
+                                }
                                 Text("Status: $current")
                                 if(tab!="History") {
                                 val collectionName=when(tab){"Orders"->"orders";"Repair & Services"->"repairRequests";"PUBG UC"->"pubgRequests";else->data["_recordType"]?.toString()?.let { when(it){"Repair"->"repairRequests";"PUBG UC"->"pubgRequests";else->"orders"} } ?: "orders"}
@@ -618,6 +668,28 @@ private fun showAdminOrderNotification(context: Context, orderId: String, custom
         .setStyle(NotificationCompat.BigTextStyle().bigText("A new customer request has arrived. " + kind + " #" + orderId.take(8) + " • " + customer))
         .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).build()
     try { NotificationManagerCompat.from(context).notify(orderId.hashCode(), notification) } catch (_: SecurityException) { }
+}
+
+@Composable
+private fun AdminProductImage(url: String, modifier: Modifier = Modifier) {
+    val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, key1 = url) {
+        value = if (url.isBlank()) null else withContext(Dispatchers.IO) {
+            try {
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 12000
+                    readTimeout = 12000
+                    doInput = true
+                }
+                val decoded = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                connection.disconnect()
+                decoded?.asImageBitmap()
+            } catch (_: Exception) { null }
+        }
+    }
+    Box(modifier.background(Color(0xFF183B50),RoundedCornerShape(12.dp)),contentAlignment=androidx.compose.ui.Alignment.Center) {
+        if (bitmap != null) Image(bitmap=bitmap!!,contentDescription="Product image",modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+        else Icon(Icons.Default.Inventory2,null,tint=Color(0xFF7DDFFF),modifier=Modifier.size(30.dp))
+    }
 }
 
 @Composable
