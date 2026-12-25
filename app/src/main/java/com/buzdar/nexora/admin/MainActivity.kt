@@ -558,7 +558,7 @@ private fun NexoraAdminApp() {
                                     try {
                                         val rawItems = listOf("items","cartItems","products","orderItems").firstNotNullOfOrNull { key -> data[key] as? List<*> }.orEmpty()
                                         val resolved = rawItems.mapNotNull { raw ->
-                                            val item = (raw as? Map<*,*>)?.entries?.associate { it.key.toString() to it.value }.orEmpty()
+                                            val item = (raw as? Map<*,*>)?.entries?.associate { it.key.toString() to (it.value ?: "") }.orEmpty()
                                             if (item.isEmpty()) return@mapNotNull null
                                             val productId = (item["productId"] ?: item["inventoryId"] ?: item["id"])?.toString().orEmpty()
                                             val productName = (item["productName"] ?: item["name"] ?: item["title"])?.toString().orEmpty()
